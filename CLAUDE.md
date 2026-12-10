@@ -70,7 +70,7 @@ honestly.
 ## Verification gates
 
 ```powershell
-# Release build + full suite (61 CTest tests at the time of writing)
+# Release build + full suite (63 CTest tests at the time of writing)
 cmake -S . -B build-full -DTER_NATIVE_OPT=ON
 cmake --build build-full --config Release --parallel
 ctest --test-dir build-full -C Release --output-on-failure
@@ -83,7 +83,7 @@ ctest --test-dir build-full -C Release -R <regex> --output-on-failure
 ctest --test-dir build-full -N
 ```
 
-`AGENTS.md` groups the registered tests (updated 2026-10-12); `ctest -N` stays
+`AGENTS.md` groups the registered tests (updated 2026-12-08); `ctest -N` stays
 the authoritative inventory. `ter_frozen_root_backends` fails if any pinned
 frozen file changes.
 

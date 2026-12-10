@@ -452,14 +452,15 @@ Existing experimental code may of course be maintained and tested.
 
 Material correctness changes must add or update tests.
 
-CTest registers 61 tests in `build-full` at the time of writing; `ctest --test-dir build-full -N` is the authoritative inventory. Groups:
+CTest registers 63 tests in `build-full` at the time of writing (2026-12-08); `ctest --test-dir build-full -N` is the authoritative inventory. Groups:
 
 ```text
 core suites       ter_{shape,core,generator,stress_generator,merge,packed,full,limitations}_tests
 experiments       ter_{q3report_audit,q3report_crossover,q3report_paper_crossover,tiled_q3report,root_partition}_tests
 CLI regressions   ter_bench_cli_* (ter_full_bench), ter_tiled_sweep_cli_*
 TER² root line    ter_arwlf*, ter_a64_chqr, ter_root_*, ter_microreport8, ter_translated_tag,
-                  ter_radix13*, ter_hash_join*, ter_frozen_root_backends (fails if a frozen file changes)
+                  ter_radix13*, ter_hash_join*, ter_frozen_root_backends (fails if a frozen file changes);
+                  ter_arwlf_parallel_tests / ter_arwlf_parallel_anchor (parallel driver, PHASE_PLANS.txt)
 ```
 
 Run the narrowest relevant target during iteration, then all relevant regression tests before completion.
@@ -516,7 +517,7 @@ Do not hide mandatory algorithm costs or charge optional research telemetry as m
 
 Compare identical input, semantics, thread count, build mode, optimization policy, and warm-up policy.
 
-Current benchmark executables: the nine `bench/` targets listed under Repository layout, plus the TER² root harnesses `ter_arwlf_campaign`, `ter_arwlf_bench`, `ter_root_snapshot_capture`, `ter_arwlf_whole_root`, `ter_arwlf_solve_attempt` and `ter_hash_join_bench` (`ter2_root/campaign/`).
+Current benchmark executables: the nine `bench/` targets listed under Repository layout, plus the TER² root harnesses `ter_arwlf_campaign`, `ter_arwlf_bench`, `ter_root_snapshot_capture`, `ter_arwlf_whole_root`, `ter_arwlf_solve_attempt`, `ter_hash_join_bench` and `ter_arwlf_parallel_bench` (`ter2_root/campaign/`).
 
 `ter_full_bench` measures FullTer where the chosen finite instance is actually feasible. `ter_q3report_bench` is an experimental comparison harness, not solver throughput.
 

@@ -138,6 +138,38 @@ add_test(NAME ter_arwlf_whole_root_tests
                  "${PROJECT_SOURCE_DIR}/results/root-queue-generalization/snapshots/n72_anchor.snap")
 set_tests_properties(ter_arwlf_whole_root_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600)
 
+# Parallel ARWLF driver (PHASE_PLANS.txt, Phase 1): new files only; every
+# microproblem runs through the frozen run_arwlf unchanged.  Warnings are
+# errors in the two new translation units (/WX, -Werror) on top of the strict
+# set; the older campaign sources linked into the test keep their settings.
+set_source_files_properties(
+    campaign/ter_arwlf_parallel.cpp
+    campaign/ter_arwlf_parallel_bench_main.cpp
+    tests/ter_arwlf_parallel_tests.cpp
+    PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>"
+)
+add_library(ter_arwlf_parallel STATIC campaign/ter_arwlf_parallel.cpp)
+target_link_libraries(ter_arwlf_parallel PUBLIC ter2_frozen Threads::Threads)
+target_include_directories(ter_arwlf_parallel PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/campaign")
+ter_enable_strict_warnings(ter_arwlf_parallel)
+if(WIN32)
+    target_link_libraries(ter_arwlf_parallel PUBLIC psapi)
+endif()
+ter2_executable(ter_arwlf_parallel_tests tests/ter_arwlf_parallel_tests.cpp campaign/ter_arwlf_whole_root.cpp
+                campaign/ter_arwlf_campaign.cpp)
+target_link_libraries(ter_arwlf_parallel_tests PRIVATE ter_arwlf_parallel)
+# Two entries: the synthetic suite passes or fails on its own on a clean
+# checkout; only the authentic anchor is SKIPPED (77) without the snapshot.
+add_test(NAME ter_arwlf_parallel_tests COMMAND ter_arwlf_parallel_tests)
+set_tests_properties(ter_arwlf_parallel_tests PROPERTIES TIMEOUT 3600)
+add_test(NAME ter_arwlf_parallel_anchor
+         COMMAND ter_arwlf_parallel_tests
+                 "${PROJECT_SOURCE_DIR}/results/root-queue-generalization/snapshots/n72_anchor.snap")
+set_tests_properties(ter_arwlf_parallel_anchor PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600)
+# Phase 1b benchmark: frozen serial vs the parallel driver on one snapshot.
+ter2_executable(ter_arwlf_parallel_bench campaign/ter_arwlf_parallel_bench_main.cpp campaign/ter_arwlf_campaign.cpp)
+target_link_libraries(ter_arwlf_parallel_bench PRIVATE ter_arwlf_parallel)
+
 # Full TER attempts with the frozen root backends (ARWLF_FULL_SOLVE.md): the per-attempt root stage plus
 # the solver's own witness verification, and its differential tests against the classic solver.
 ter2_executable(ter_arwlf_solve_attempt campaign/ter_arwlf_solve_attempt_main.cpp campaign/ter_arwlf_solve.cpp

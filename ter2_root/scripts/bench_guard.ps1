@@ -12,8 +12,10 @@
 #   - raises it to High priority (never Realtime) and locks its working set in
 #     RAM (hard minimum = its private bytes) so Windows cannot trim or compress it;
 #   - moves every other process it may touch off the reserved core (the
-#     benchmark's pinned P-core, -ReservedCpu, default 23 as recorded in every
-#     run's pinned_cpu);
+#     benchmark's pinned P-core, -ReservedCpu; default: chosen by the rule of
+#     ter_bench_host.hpp pin_to_p_core - highest efficiency class, then highest
+#     scheduling class, then highest number - CPU 13 on the reference host since
+#     2026-12-10, CPU 23 before; every run records its pinned_cpu);
 #   - with -SuspendHeavy, suspends compilers / build tools / test runners / other
 #     ter_* programs until no benchmark is running.
 # Always: holds bench.lock at the repository root (heavy work must not start
@@ -21,7 +23,13 @@
 # to results/arwlf/bench_guard.csv (UTC time, foreign CPU in cores (per process,
 # plus whole-machine busy cores, which also covers protected processes), the top
 # foreign processes, heavy processes present, the benchmark's working set and
-# page faults, CPU performance %, free memory, AC state, actions taken).
+# page faults, CPU performance %, free memory, AC state, actions taken), and
+# one row per interval to the per-core sidecar results/arwlf/bench_guard_cores.csv
+# (same utc; % Processor Performance of every logical processor, i.e. its
+# effective clock as a percentage of its nominal frequency: worker-core clocks).
+# The guard runs at AboveNormal priority.  It still sits below benchmarks at
+# High, so with every core busy its rows can be minutes apart (interval_s
+# records the gap).
 # On exit (Ctrl+C included) it restores every affinity it changed, resumes what
 # it suspended, releases the working-set lock and removes bench.lock.
 # It never changes the power plan or Defender settings (that would change the
@@ -29,22 +37,51 @@
 
 param(
     [int]$IntervalSeconds = 5,
-    [int]$ReservedCpu = 23,
+    [int]$ReservedCpu = -1,  # -1 = the processor pin_to_p_core chooses (see above)
     [switch]$SuspendHeavy,
     [switch]$Observe,
     [int]$MaxIntervals = 0,  # 0 = until Ctrl+C (testing only)
-    [string]$LogPath = ""    # default results/arwlf/bench_guard.csv
+    [string]$LogPath = ""    # default results/arwlf/bench_guard.csv; the per-core sidecar is <name>_cores.csv
 )
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $lock = Join-Path $root "bench.lock"
 $log = if ($LogPath) { $LogPath } else { Join-Path $root "results/arwlf/bench_guard.csv" }
+$coreLog = Join-Path (Split-Path $log) ([IO.Path]::GetFileNameWithoutExtension($log) + "_cores.csv")
 $benchPattern = '^ter_arwlf_(campaign|whole_root)$|^ter_.*_bench$'
 $heavyPattern = '^(cl|link|lld-link|clang|clang-cl|clang\+\+|MSBuild|cmake|ctest|ninja|devenv|vctip|mspdbsrv)$|^ter_'
-$reservedBit = [int64]1 -shl $ReservedCpu
 
 Add-Type -Namespace TerGuard -Name Native -MemberDefinition @'
+[DllImport("kernel32.dll", SetLastError = true)]
+public static extern bool GetSystemCpuSetInformation(IntPtr information, uint length, out uint returned, IntPtr process, uint flags);
+// The processor ter_bench_host.hpp pin_to_p_core pins to: group 0, highest
+// EfficiencyClass, then highest SchedulingClass, then highest index; -1 if the
+// CPU-set information is unavailable.  Offsets: SYSTEM_CPU_SET_INFORMATION
+// (winnt.h): Size 0, Type 4, Group 12, LogicalProcessorIndex 14,
+// EfficiencyClass 18, SchedulingClass 20.
+public static int PreferredCpu() {
+  uint length;
+  GetSystemCpuSetInformation(IntPtr.Zero, 0, out length, IntPtr.Zero, 0);
+  if (length == 0) { return -1; }
+  IntPtr buffer = Marshal.AllocHGlobal((int)length);
+  try {
+    if (!GetSystemCpuSetInformation(buffer, length, out length, IntPtr.Zero, 0)) { return -1; }
+    int chosen = -1, bestClass = -1, bestScheduling = -1;
+    for (int offset = 0; offset < (int)length; ) {
+      IntPtr p = IntPtr.Add(buffer, offset);
+      int size = Marshal.ReadInt32(p, 0);
+      if (size <= 0) { break; }
+      if (Marshal.ReadInt32(p, 4) == 0 && Marshal.ReadInt16(p, 12) == 0) {  // CpuSetInformation, group 0
+        int cpu = Marshal.ReadByte(p, 14), c = Marshal.ReadByte(p, 18), s = Marshal.ReadByte(p, 20);
+        bool better = c > bestClass || (c == bestClass && (s > bestScheduling || (s == bestScheduling && cpu > chosen)));
+        if (cpu < 64 && better) { chosen = cpu; bestClass = c; bestScheduling = s; }
+      }
+      offset += size;
+    }
+    return chosen;
+  } finally { Marshal.FreeHGlobal(buffer); }
+}
 [DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr handle);
 [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr handle);
 [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);
@@ -59,7 +96,19 @@ $ES_CONTINUOUS = [uint32]"0x80000000"; $ES_SYSTEM_REQUIRED = [uint32]1
 $QUOTA_LIMITS_HARDWS_MIN_ENABLE = [uint32]1; $QUOTA_LIMITS_HARDWS_MIN_DISABLE = [uint32]2
 $QUOTA_LIMITS_HARDWS_MAX_DISABLE = [uint32]8
 
-$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+# Reserved core and per-core sidecar layout, settled before bench.lock is taken.
+$cores = [Math]::Min(64, [Environment]::ProcessorCount)  # group 0
+if ($ReservedCpu -lt 0) { $ReservedCpu = [TerGuard.Native]::PreferredCpu() }
+if ($ReservedCpu -lt 0 -or $ReservedCpu -ge $cores) {
+    throw "No reserved CPU: CPU-set information unavailable or -ReservedCpu $ReservedCpu outside 0..$($cores - 1)."
+}
+$reservedBit = [int64]1 -shl $ReservedCpu
+$coreHeader = "utc," + ((0..($cores - 1) | ForEach-Object { "cpu$_" }) -join ",")
+if ((Test-Path $coreLog) -and (Get-Content $coreLog -TotalCount 1) -ne $coreHeader) {
+    throw "$coreLog has another column layout; pass -LogPath to start a new pair of logs."
+}
+
+$admin =([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
 $mode = if ($Observe) { "observe" } else { "protect" }
 
@@ -73,7 +122,7 @@ if (Test-Path $lock) {
 "$PID`n$((Get-Date).ToUniversalTime().ToString('o'))" | Set-Content -Encoding utf8 $lock
 
 $me = Get-Process -Id $PID
-$me.PriorityClass = "BelowNormal"
+$me.PriorityClass = "AboveNormal"  # above background, still below the benchmark's High
 $changedAffinity = @{}   # "pid|startTicks" -> @{ process; original }
 $suspended = @{}         # same key -> process
 $wsLocked = @{}          # same key -> process
@@ -83,6 +132,7 @@ $header = "utc,mode,admin,interval_s,benchmarks,bench_cpu_cores,bench_ws_gib,ben
           "foreign_cpu_cores,machine_busy_cores,guard_cpu_cores,top_foreign,heavy,suspended,reserved_cpu_perf_pct,total_perf_pct," +
           "free_mem_gib,on_ac,affinity_moved,affinity_failed,ws_locked,power_plan"
 if (-not (Test-Path $log)) { New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null; $header | Set-Content -Encoding utf8 $log }
+if (-not (Test-Path $coreLog)) { $coreHeader | Set-Content -Encoding utf8 $coreLog }
 $plan = ((powercfg /getactivescheme) -join " ") -replace '.*\(([^)]*)\).*', '$1'
 
 function Get-Key($p) { try { "$($p.Id)|$($p.StartTime.Ticks)" } catch { $null } }
@@ -189,30 +239,39 @@ try {
         $benchWs = 0.0; $benchPrivate = 0.0; $faults = ""
         foreach ($b in $bench) { $b.Refresh(); $benchWs += $b.WorkingSet64 / 1GB; $benchPrivate += $b.PrivateMemorySize64 / 1GB }
         $reservedPerf = ""; $totalPerf = ""; $machineBusy = ""; $free = ""
+        $corePerf = @{}  # logical processor -> % Processor Performance
         try {
-            $paths = @("\Processor Information(0,$ReservedCpu)\% Processor Performance",
+            $paths = @("\Processor Information(0,*)\% Processor Performance",
                        "\Processor Information(_Total)\% Processor Performance",
                        "\Processor(_Total)\% Processor Time",
                        "\Memory\Available MBytes")
             if ($bench.Count -gt 0) { $paths += "\Process($($bench[0].ProcessName))\Page Faults/sec" }
-            $samples = (Get-Counter -Counter $paths -MaxSamples 1 -ErrorAction Stop).CounterSamples
-            $reservedPerf = [math]::Round($samples[0].CookedValue, 1)
-            $totalPerf = [math]::Round($samples[1].CookedValue, 1)
-            $machineBusy = [math]::Round($samples[2].CookedValue / 100.0 * [Environment]::ProcessorCount, 3)
-            $free = [math]::Round($samples[3].CookedValue / 1024.0, 2)
-            if ($samples.Count -gt 4) { $faults = [math]::Round($samples[4].CookedValue, 0) }
+            # One query per interval; samples are matched by path (the wildcard
+            # expands to one sample per processor plus a group total, ignored).
+            foreach ($sample in (Get-Counter -Counter $paths -MaxSamples 1 -ErrorAction Stop).CounterSamples) {
+                $value = $sample.CookedValue
+                if ($sample.Path -match '\\processor information\(0,(\d+)\)\\% processor performance$') { $corePerf[[int]$Matches[1]] = [math]::Round($value, 1) }
+                elseif ($sample.Path -match '\\processor information\(_total\)\\') { $totalPerf = [math]::Round($value, 1) }
+                elseif ($sample.Path -match '\\processor\(_total\)\\') { $machineBusy = [math]::Round($value / 100.0 * [Environment]::ProcessorCount, 3) }
+                elseif ($sample.Path -match '\\memory\\') { $free = [math]::Round($value / 1024.0, 2) }
+                elseif ($sample.Path -match '\\page faults/sec$') { $faults = [math]::Round($value, 0) }
+            }
+            if ($corePerf.ContainsKey($ReservedCpu)) { $reservedPerf = $corePerf[$ReservedCpu] }
         } catch {}
         # No WMI/CIM in the loop: WMI queries wake wmiprvse, itself a CPU load.
         $power = New-Object TerGuard.Native+PowerStatus
         $onAc = if ([TerGuard.Native]::GetSystemPowerStatus([ref]$power)) { if ($power.ACLineStatus -eq 255) { "" } else { [int]$power.ACLineStatus } } else { "" }
         $top = ($foreign | Sort-Object c -Descending | Select-Object -First 3 | ForEach-Object { "{0}:{1:N2}" -f $_.n, $_.c }) -join " "
+        $utc = $now.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
         $row = @(
-            $now.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"), $mode, [int]$admin, [math]::Round($elapsed, 2),
+            $utc, $mode, [int]$admin, [math]::Round($elapsed, 2),
             (($bench | ForEach-Object { "$($_.ProcessName):$($_.Id)" }) -join " "), [math]::Round($benchCpu, 3),
             [math]::Round($benchWs, 2), [math]::Round($benchPrivate, 2), $faults, [math]::Round($foreignCpu, 3),
             $machineBusy, [math]::Round($guardCpu, 3), "`"$top`"", "`"$((($heavy | ForEach-Object { $_.ProcessName }) | Sort-Object -Unique) -join ' ')`"",
             $suspended.Count, $reservedPerf, $totalPerf, $free, $onAc, $moved, $failed, $wsLocked.Count, "`"$plan`"")
         Add-Content -Encoding utf8 $log ($row -join ",")
+        $perCore = 0..($cores - 1) | ForEach-Object { if ($corePerf.ContainsKey($_)) { $corePerf[$_] } else { "" } }
+        Add-Content -Encoding utf8 $coreLog ($utc + "," + ($perCore -join ","))
         Write-Host ("{0}  bench={1} cpu {2:N2}  foreign {3:N2} cores  heavy=[{4}]  ws {5:N2}/{6:N2} GiB  free {7} GiB" -f
             $now.ToString("HH:mm:ss"), $bench.Count, $benchCpu, $foreignCpu,
             ((($heavy | ForEach-Object { $_.ProcessName }) | Sort-Object -Unique) -join ' '), $benchWs, $benchPrivate, $free)

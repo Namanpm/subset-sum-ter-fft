@@ -1,0 +1,455 @@
+PHASE PLANS - ARWLF parallel study for JPDC
+============================================
+
+Written 2026-12-07. Updated 2026-12-08 (Phase 1 closed, author decisions below).
+Repository HEAD at writing: 2681f68 (main, matches origin).
+
+Goal
+----
+Build and measure a parallel version of ARWLF (the exact TER root reporter) and
+resubmit to the Journal of Parallel and Distributed Computing (JPDC, Elsevier).
+
+The ACM TALG desk rejection gave three reasons. Each phase below answers at
+least one of them:
+
+  R1  "confined to one internal step of one heuristic pipeline"
+      -> Phase 5 (generality on non-TER three-list join workloads)
+  R2  "compared only against the author's own implementations"
+      -> Phase 2 and 2b (outside, published baselines and a hardware bound)
+  R3  "no demonstrated end-to-end improvement in solving Subset Sum"
+      -> Phase 4 (end-to-end staged solve with the parallel root)
+
+Parallelism by itself answers none of them fully. The target paper is: a
+parallel exact three-list join that is compared against parallel published
+baselines, scales, and speeds up a real solver end to end.
+
+Fixed rules for every phase
+---------------------------
+- The 29 frozen files in ter2_root/frozen/ are never edited. New ideas go in
+  new files. CTest ter_frozen_root_backends must keep passing.
+- No .pdf or .tex file in the repository is moved or renamed.
+- Optimized code that disagrees with the root scalar oracle is wrong until
+  proven otherwise. Tests are never weakened to get green.
+- Performance numbers come only from Release builds, with repeats and medians,
+  identical inputs, and the same build and session for every compared run.
+- No heavy CPU work while bench.lock exists (bench_guard.ps1 is running).
+- Negative results are reported as they come out. If a parallel baseline
+  closes the gap, that goes in the paper.
+- AttemptLimitReached is never reported as UNSAT.
+- No staging, commits or pushes by the agent. The author commits.
+- Nothing is run (tests, builds, benchmarks) without the author's go.
+
+Machine
+-------
+Intel Arrow Lake hybrid, 24 logical processors: 8 performance and 16
+efficiency cores (confirmed 2026-12-08 by the Windows efficiency-class query in
+ter_arwlf_parallel_tests), one socket, no NUMA.
+
+Author decisions (2026-12-08)
+-----------------------------
+1. Plan size: LEAN, about 35-55 h of machine time in total (estimate, scaled
+   from the October single-thread runs; redone after the Phase 1b pilot).
+2. ASan: the MSVC ASan runtime folder is put on PATH for the run only, and the
+   two parallel tests run under ASan (MSVC: AddressSanitizer only; UBSan is
+   not used).
+3. Library hash table for Phase 2: Abseil, absl::flat_hash_map.
+4. Baseline sample: 64 microproblems, stratified and seeded (rule in Phase 2),
+   never the first 64.
+5. Dual-socket cloud server: deferred until the Phase 3 local runs are done.
+Open: Phase 4b (a new n=108 solve with a larger attempt budget), see Phase 4.
+
+Time estimates (lean plan, machine time, back to back on an idle machine)
+-------------------------------------------------------------------------
+Measured anchors: single-thread ARWLF on the whole n=108 root 3,470-3,576 s
+(results/arwlf/whole-root-20261003); K2 54.8 h on the same root; hash join
+about 83x ARWLF per pair (results/arwlf/hash-join-n108-anchor.log); n=108
+solve 62.0 h root time over 32 attempts (results/arwlf/full-solve-n108-s0x8001).
+Assumed until the pilot: about 6.7x on 8 P-cores, about 13x on 24 threads.
+
+  Phase 1b pilot                                   1-2 h
+  Phase 1b family reuse, only if triggered         about 1-2 h
+  Phase 2  baselines on the 64-cell sample        about 16 h
+  Phase 2b DuckDB sample + bandwidth bound        about 2-3 h
+  Phase 3  ARWLF scaling, lean                    about 11 h
+  Phase 4a 32 n=108 attempts, parallel root       about 5-8 h
+  Phase 4  2 attempts with a parallel baseline    about 17 h
+  Phase 5  generality                             about 1-2 h
+  Total                                           about 35-55 h (2-3 days)
+  Phase 4b, if approved                           about 25-35 h more
+
+
+PHASE 0 - Clean up and baselines                                 STATUS: DONE
+-----------------------------------------------------------------------------
+Done:
+- TALG-submission/, zenodo-arwlf/, VERY-IMPORTANT-STUF!!!/ and
+  battery-report.html moved from the repository root back to the Desktop.
+  Zenodo files still match their SHA-256 list.
+- ips2ra/ (IPS2Ra, outside baseline for Phase 2) kept in the repository root
+  and listed in .git/info/exclude.
+- Strict paper validator passes again (exit 0, 0 new PDF/TeX files, DOCX
+  unchanged).
+
+Decided, no separate run needed:
+- Test check: the last full Release run (2026-10-13,
+  results/arwlf/ctest-release-20261013/) passed 61/61, but on a tree with
+  uncommitted changes (git dirty: True at 8e9fe7f). Superseded by the
+  2026-12-08 full Release run (Phase 1).
+- Baseline timings: the October whole-root and hash-join timings are not used
+  as the speedup denominator (different build and session, two ARWLF passes
+  only). The 1-thread reference comes from the Phase 3 sweep, same build and
+  session. The October numbers are kept as a consistency check and remain
+  citable as historical results with their build records.
+
+
+PHASE 1 - Parallel ARWLF driver                                  STATUS: DONE
+-----------------------------------------------------------------------------
+What was built (new files only; frozen files untouched):
+- ter2_root/campaign/ter_arwlf_parallel.{hpp,cpp}: splits the 4,096
+  microproblems into grain x grain tiles; static (one frozen run_arwlf call per
+  thread over its tiles) or dynamic (lock-free atomic claim, one call per tile)
+  scheduling, plus the steal schedule of the audit follow-up below (now the
+  default); optional pinning to listed CPUs (PinFailed if any pin fails);
+  64-byte-aligned per-thread state; deterministic merge (digests add, xor
+  field xors, witnesses sorted); per-thread telemetry (wall, build, per-call
+  cache bytes, CPU, all work counters).
+- Witnesses: each call runs first with no witness buffer; only if it counted
+  residue-exact triples does the same selection run again into a buffer
+  reserved for exactly that many, so the frozen noexcept emit_triple never
+  allocates. Rerun cost reported apart (witness_calls, witness_ns).
+- ter2_root/tests/ter_arwlf_parallel_tests.cpp, two CTest entries:
+  ter_arwlf_parallel_tests (synthetic, no arguments) and
+  ter_arwlf_parallel_anchor (n=72 snapshot; SKIPPED without it).
+
+External review (Codex) found 3 bugs, all fixed with regression tests:
+witness allocation inside the frozen noexcept path could terminate the
+process; an out-of-range Schedule value ran; a reused telemetry object kept
+stale values after InvalidConfiguration / NotApplicable. Test gap fixed: the
+synthetic suite is its own CTest entry.
+
+Evidence (2026-12-08):
+- MSVC Release, /W4 /WX on the new files: no warnings. GCC 15.2 compile-only,
+  -O3 -march=native -Wall -Wextra -Werror plus the repo's strict set: clean.
+- ter_arwlf_parallel_tests: 7,859 checks, 0 failures. ter_arwlf_parallel_anchor:
+  457 checks, 0 failures (witnesses == frozen K2 over the whole n=72 root and
+  == the root scalar oracle on a subsample; 1 to 24 threads, both schedules).
+- Full Release suite: 63/63 passed (678.8 s). ter_frozen_root_backends: 29
+  files intact.
+- ASan (MSVC, Debug, build-full-asan; ASan runtime on PATH; the test exe run
+  directly, so no CTest timeout; 2026-12-08/09): synthetic 7,859 checks,
+  0 failures (670 s); anchor 457 checks, 0 failures (5,515 s). No
+  AddressSanitizer reports. ASan does not detect data races; MSVC has no TSan.
+
+The evidence above is for the driver before the audit follow-up below.
+
+Audit follow-up (external read-only audit, 2026-12-09, six findings; driver
+code only, frozen files untouched). All six addressed:
+1. Rebuilds vs parallelism (each frozen call rebuilds the families it
+   touches; dynamic grain 1 = 4,096 calls; static round-robin scattered every
+   thread's tiles). Fixed by layout: Static and the new Steal schedule walk
+   the units along a Hilbert curve, so a contiguous run of units is a compact
+   block (few Q rows, X columns, Y anti-diagonals). Static gives each thread
+   one equal-cost contiguous range as one call. The default is now Steal
+   over grain-1 units (below). The driver reports the families every call
+   builds (family_builds, y_builds; minimum = distinct families).
+   Measured, n=72 anchor, 24 threads, grain 1 unless noted (Y builds of 64
+   minimum): dynamic grain 1: 4,096; dynamic grain 4: 1,792; steal with
+   steal_batches 8 (default): 1,112-1,138; steal without a minimum claim:
+   1,332-1,352; steal with 4: 919-955; static: 648.
+2. One witness replayed a static thread's whole share. Fixed: the replay
+   splits the call into at most 8 equal-cost pieces and stops as soon as all
+   counted witnesses are found (about (P + 1) / 2P of the call for one
+   witness instead of all of it), checked against the counting call (same
+   witnesses, residue count, residue multiset hash, structural count; whole
+   digest if every piece ran). Steal also bounds each call (front half of a
+   range, down to 1/8 of a share), and other threads keep working while one
+   replays. Regression test: a two-cell call replays only the witness piece.
+3. Static fixed shares cannot balance P-cores against E-cores. Fixed by the
+   Steal schedule (default): each thread starts with an equal-cost Hilbert
+   range, claims the front half of what is left (all of it once it is at most
+   two minimum batches, Options::steal_batches = 8), and an idle thread
+   steals the back half of the largest remaining range (lock-free: one
+   compare-exchanged 64-bit word per thread). Static and Dynamic stay as
+   controls. Measured, n=72 anchor, 24 threads (single runs, timings vary
+   +-10% run to run): static: slowest thread 163-189 ms against a 96-112 ms
+   mean (the E-core tail); steal: slowest 132-154 ms, within a few ms of its
+   mean; wall: steal 133-156 ms, dynamic grain 4 158-163 ms, static 166-190
+   ms, dynamic grain 1 249-285 ms.
+4. The cost proxy omitted overflow blocks and builds. Fixed: rows(s, t) =
+   |Q_s| x nonempty Y_u leaves x (1 + mean overflow blocks per X_t leaf),
+   which is exact for the main rows and the expectation for overflow rows
+   when keys spread evenly over leaves; plus a build share per cell
+   (|Q_s| + |X_t| + |Y_u| + 8,192 table leaves) / 64, weight 1 row per key
+   (provisional; the pilot calibrates it from build_ns and sweep time).
+   Survivor resolution stays out: its volume is known only after the sweep.
+   Telemetry::predicted_rows is reported next to the measured rows. n=72
+   anchor: predicted 620,889,628 = measured 620,889,628 (no overflow there);
+   n=108, where the audit found actual/proxy 1.167-1.184, is the pilot's.
+5. Setup on small and repeated calls. Fixed: the plan scans only the
+   families the selection touches; FamilyStats (family_stats(keys), passed
+   as Options::stats) is computed once per snapshot and reused by every run
+   (refused if built from other keys); threads beyond the unit count are not
+   started or pinned (Telemetry::launched); one unpinned thread runs on the
+   calling thread. Kept on purpose: the frozen preflight call (empty
+   selection), the authority for NotApplicable and the reported geometry;
+   it builds nothing and checks 4,096 selection bytes.
+6. Serial witness copy and sort. Fixed: each thread sorts its own witnesses;
+   the caller k-way merges the runs (O(W log T), fixed-size heap, nothing
+   allocated after the reserve, so the sink is untouched on failure).
+Measured caveat for Phase 1b: on the small n=72 root, family builds are a
+large share of thread time (steal about 25-35%, static about 17-21%, dynamic
+grain 1 about 55%); at n=108 the sweep is far larger, so the pilot measures
+the share there and sweeps steal_batches.
+Evidence (2026-12-09): MSVC Release build (/WX on the new files): no
+warnings. GCC 15.2 compile-only, -O3 -march=native -Werror plus the strict
+set and -Wimplicit-fallthrough: clean. ter_arwlf_parallel_tests: 16,786
+checks, 0 failures; ter_arwlf_parallel_anchor: 943 checks, 0 failures (all
+three schedules; witnesses == frozen K2 and the root scalar oracle).
+ter2_root/frozen: no diff. Full Release suite (63/63, 692 s, 2026-12-09)
+on this version before Codex's Steal patch below.
+Codex patch (2026-12-09, after the full suite): a thief claims its first
+batch of a stolen range before publishing the rest (a paused thief can no
+longer have the range stolen back, so steals <= calls always holds), and
+one-worker Steal makes one frozen call over the whole selection. Phase 1
+close-out on the patched code (2026-12-09): Release build; synthetic 16,786
+checks, 0 failures (one-worker Steal: one call, zero steals); anchor 943
+checks, 0 failures (witnesses == frozen K2 for all schedules);
+ter_frozen_root_backends passed; frozen diff empty. ASan on this version:
+not run.
+
+Known costs (measured in Phase 3, not hidden):
+- Each run_arwlf call builds its own leaf cache (frozen behaviour); the
+  layout above reduces how often, the pilot measures what remains.
+- A witness-bearing call replays up to its witness pieces. Timed runs use no
+  witness list, and witness collection is timed as its own pass.
+
+
+PHASE 1b - Benchmark program and pilot           STATUS: HARNESS SMOKE-TESTED
+-----------------------------------------------------------------------------
+Built (2026-12-09): ter2_root/campaign/ter_arwlf_parallel_bench_main.cpp,
+target ter_arwlf_parallel_bench (usage in the file header). One process,
+one snapshot, one build: `serial` (one frozen run_arwlf on a pinned P-core,
+the denominator and exactness reference) then SCHEDULE:THREADS:CPUS[:GRAIN
+[:STEAL_BATCHES]] configs, R repeats; with --witness each config also gets a
+separately timed witness-collecting record. Every record is checked against
+the serial reference (all 14 digest fields; witness list; planted output
+once) before it is written. Per record: outer wall, plan/run/merge, every
+thread's wall, build, calls, steals, rows and pinned/ending CPU, family
+builds, predicted vs measured rows, sampled peak working set (10 ms) and the
+process peak, provenance (commit, build, compiler, UTC, setup times).
+Smoke test, n=72 anchor (scratchpad, not a result; 2 repeats; serial, steal
+8 P-cores, steal / static 24 mixed, dynamic grain 4 24 mixed; digest and
+witness): 20 records, all exact; a consistency check over the JSONL found 0
+problems (plan + run + merge within 0.16 ms of the outer wall; slowest
+thread <= run; workers stayed on their pinned cores; P-cores first in
+"all"; ws_before <= sampled peak <= process peak; rows == serial rows;
+predicted rows == measured). Not run yet: the n=108 pilot.
+Host and harness changes (2026-12-10, after the n=108 pilot; the pilot's
+records keep the earlier behaviour and say so in their fields):
+- Pinning: pin_to_p_core (ter_bench_host.hpp, every root harness) takes the
+  highest scheduling class within the highest efficiency class (the favored
+  cores), ties to the highest number: CPU 13 on this host, CPU 23 before.
+  Reason, measured 2026-12-10 with one core loaded: CPU 23 4.31 GHz, CPU 13
+  4.83 GHz; the serial reference had run on the slowest P-core. Records with
+  pinned_cpu / main_thread_cpu 23 are not same-core comparable with later ones.
+- Steal claim rule 2 (kStealClaimRule, recorded as steal_claim_rule): between
+  one and two minimum batches left, a thread claims the shortest front run
+  reaching one batch and leaves the rest to thieves; rule 1 took all of it.
+  Pilot (rule 1), 8 P-cores, digest: 0 steals, slowest thread 7.5-9.7 %
+  above the mean.
+- --shuffle=SEED: serial first, the other configs in a seeded permutation per
+  repeat; records carry order, order_seed and position.
+- bench_guard.ps1: AboveNormal (was BelowNormal; in the pilot's 24-thread
+  runs it wrote 7 rows per repeat, about 11 min, gaps up to 115 s); reserved
+  core by the pinning rule (13); per-core clocks in bench_guard_cores.csv.
+  Still below the benchmark's High priority.
+Evidence (2026-12-10): Release build, no warnings; ter_arwlf_parallel_tests
+16,786 checks, 0 failures; the guard script parses and its core rule picks
+13. Not run: ter_arwlf_parallel_anchor, the full suite, ASan,
+ter_frozen_root_backends (no frozen file touched), any benchmark.
+
+What:
+- A new benchmark executable on the driver: loads a snapshot once, runs a
+  declared list of (threads, schedule, grain, cpu set), writes JSONL with
+  provenance (commit, build, flags, seed, snapshot hash) and the per-thread
+  telemetry; peak working set per run. Timed runs without a witness list;
+  witness collection as a separate timed pass.
+- Pilot on the n=108 root: 1, 8 (P-cores) and 24 threads, to measure the real
+  speedup and choose the grain; all estimates above are redone from it.
+
+Shows it is correct:
+- Every pilot run's digest equals the frozen single-thread run's digest.
+
+Family reuse check (idea from an external review, ChatGPT, 2026-12-09).
+Update, same day, before any pilot run: the audit follow-up in Phase 1 built
+the family-aware layout (Hilbert-ordered contiguous ranges for Static and
+Steal) and the build counts (Step 1 is now reported by the driver itself).
+What remains here is Step 2 and the steal_batches sweep on n=108; the
+"If triggered" Affinity schedule below is superseded by Steal.
+- Background (frozen code, read only): cell (s, t) uses Q family s, X family
+  t and Y family u = (s + t) mod 64 (ter_arwlf.cpp:301-305). Each run_arwlf
+  call builds the families it touches in a private cache and frees them on
+  return (ter_arwlf.cpp:128-161). A Y family's filter tables alone are
+  8,192 leaves x 128 B = 1 MiB (ter_arwlf.hpp: kLeaves, LeafTables); its leaf
+  arrays come on top. Two threads that touch the same family each build it.
+- Where duplicates arise: Static builds each family once per thread (one
+  call over the thread's tiles), so duplicates are across threads only.
+  Dynamic builds per tile: up to 4,096 calls x 3 families at grain 1,
+  against 192 builds in a single-thread run. A g x g tile touches g Q,
+  g X and 2g - 1 Y families.
+- Expected size (inference, unmeasured): small at n=108, where one
+  single-thread whole-root pass is about 3,500 s of sweep against 192
+  family builds. No recorded n=108 run has build time; the pilot gives it.
+
+Step 1 - count (no run needed): the benchmark computes, for every
+configuration it runs, the family builds its schedule implies, per list
+(Q, X, Y): Static = sum over threads of the distinct families in the
+thread's tiles; Dynamic = sum over tiles. Reported next to the minimum
+(distinct families in the selection) with the Y-table bytes built
+(Y builds x 1 MiB).
+
+Step 2 - measure: the pilot already records per-thread build time
+(build_ns), per-call cache bytes, wall time and peak working set.
+
+Decision rule (fixed before the pilot; not changed after seeing results):
+build family-aware scheduling only if, in the configuration chosen for
+Phase 3, the median over repeats of (sum of per-thread build_ns / sum of
+per-thread wall) is at least 5%, or the 24-thread peak working set exceeds
+75% of physical RAM. Otherwise record it as SKIPPED with the measured
+numbers (a negative result, kept). If the build share is large only for
+Dynamic at small grain, the answer is a coarser grain or Static, not a new
+schedule.
+
+If triggered:
+- A third schedule (Affinity), new driver code only; no frozen change.
+  Square tiles kept. Units in the existing cost order; each unit goes to
+  the thread with the fewest new family builds (Y weighted by its 1 MiB
+  table plus leaf arrays, Q and X by leaf arrays), among threads whose
+  assigned cost plus this unit stays within (1 + 5%) of total cost / T;
+  ties to the least-loaded thread, then the lowest index. If no thread
+  qualifies, the least-loaded thread. Deterministic; one run_arwlf call
+  per thread over its union, as Static.
+- Tests: Affinity added to the synthetic and anchor equality loops
+  (digest, witnesses, work counters == single-threaded run_arwlf; anchor
+  == K2). Outputs cannot change: the merge does not depend on assignment.
+- Comparison: full n=108 root wall time, Affinity vs Static vs Dynamic at
+  the Phase 3 configuration; same build and session; 3 repeats, medians
+  and spread; identical digests required. Reported with the build counts,
+  build_ns and peak working set. Kept only if the median wall time beats
+  the best other schedule by more than the repeat spread.
+- Cost if triggered: a few hours of code and tests, about 1-2 h machine time.
+
+
+PHASE 2 - Parallel baselines                                STATUS: NOT STARTED
+-----------------------------------------------------------------------------
+What:
+- The existing hash join and K2 parallelized the same way as Phase 1.
+- Textbook sort-merge three-list join (the classical subset-sum list merge,
+  Howgrave-Graham-Joux / Becker-Coron-Joux style), sorting with IPS2Ra.
+- Hash join on Abseil's absl::flat_hash_map instead of the author's own table.
+
+Sample (author decision 4): the baselines are 30-80x slower than ARWLF, so
+they are timed on a declared sample of 64 of the 4,096 microproblems:
+- stratified: the 64 x 64 (s, t) grid is cut into 64 blocks of 8 x 8, and one
+  cell is drawn uniformly inside each block, so every band of s and of t is
+  covered equally;
+- seeded: the draw uses SplitMix64 with a fixed seed recorded in the results;
+  the 64 cells are listed in the results README;
+- not the frozen select_microproblems (unstratified, fixed internal seed),
+  and never the first 64 cells;
+- ARWLF runs on the same 64 cells, so every comparison uses identical input;
+  the sample's estimated cost (|Q_s| x nonempty Y leaves) is reported next to
+  the whole-root mean to show how representative it is;
+- labelled as a sample everywhere it is reported.
+Threads: 1, 8 and 24. Repeats: 3, medians and spread.
+
+Shows it is correct:
+- The same digest-equality tests as Phase 1, against the oracle.
+
+
+PHASE 2b - Outside evidence                                 STATUS: NOT STARTED
+-----------------------------------------------------------------------------
+What:
+- DuckDB: the root written as an exact SQL three-way join and run by DuckDB
+  (published, parallel, tuned by its own authors) on a declared,
+  deterministic sample of microproblems, labelled as a sample. The full root
+  is too large for it.
+- Hardware bound: the cost of one pass over the data at measured peak memory
+  bandwidth, and ARWLF's fraction of available SIMD throughput.
+- Novelty survey for the paper: state that no existing implementation solves
+  this exact problem, and back it with a short survey.
+
+Shows it is correct:
+- DuckDB output on the sample checked against the oracle.
+
+
+PHASE 3 - Scaling study                                     STATUS: NOT STARTED
+-----------------------------------------------------------------------------
+What (lean plan):
+- Strong scaling on the full n=108 root: 1, 2, 4, 8 threads on P-cores, then
+  12, 16, 20, 24 on all cores; one schedule (chosen from the pilot); 3
+  repeats; medians and spread.
+- The frozen single-thread run_arwlf in the same build and session as the
+  1-thread driver; this is the speedup denominator.
+- Weak scaling; memory bandwidth; per-thread cache memory from telemetry.
+- Consistency check: the new 1-thread time against October's 3,470-3,576 s;
+  a large gap is explained before reporting.
+- The dual-socket cloud run (if any) is decided only after these local runs.
+
+Shows it is correct:
+- Release builds, recorded commands, seeds and commit, run under
+  bench_guard.ps1, results in a new results/ folder with a README.
+
+
+PHASE 4 - End-to-end                                        STATUS: NOT STARTED
+-----------------------------------------------------------------------------
+The solver from the first lists to the verified target already exists
+(ARWLF_FULL_SOLVE.md): per attempt, L3 -> L2 -> L1 with the solver's own merges
+(ter_root_snapshot_capture --attempt=k), the root by the frozen dispatcher,
+parents verified with ter::verify_full_ter_witness against the original
+instance. n=72 seed 0x7201: Found at attempt 21. n=108 seed 0x8001: 32
+attempts, all NoWitnessThisAttempt -> AttemptLimitReached (not UNSAT); root
+time 1.8-3.5 h per attempt, 62.0 h in total.
+
+What:
+- 4a: the same 32 n=108 attempts (seed 0x8001) with the parallel root.
+  Per-attempt speedup on identical inputs; every attempt must reproduce the
+  same root outputs and outcome. Steal schedule (a witness replays only the
+  pieces of one bounded call up to the one that holds it).
+- The same attempts with a parallel baseline root on 2 attempts (lean).
+- 4b (OPEN, author decision): a new preregistered n=108 solve on a fresh seed
+  with a larger attempt budget (for example 128), made affordable by the
+  parallel root. Success is not guaranteed; exhaustion is AttemptLimitReached.
+
+Shows it is correct:
+- The solver's independent witness verification. Attempt exhaustion stays
+  AttemptLimitReached, never UNSAT.
+
+
+PHASE 5 - Generality                                        STATUS: NOT STARTED
+-----------------------------------------------------------------------------
+What:
+- Synthetic exact three-list modular join workloads that are not TER, to show
+  the filter is a general join, not one internal step of one pipeline.
+
+Shows it is correct:
+- Oracle comparison on small inputs.
+
+
+PHASE 6 - Paper for JPDC                                    STATUS: NOT STARTED
+-----------------------------------------------------------------------------
+What:
+- Rewrite the paper for JPDC on the Elsevier template.
+- New Zenodo version holding the new code, results and (if decided) the
+  executables and dimension-72 snapshots missing from the current record.
+
+Shows it is correct:
+- Paper validator; every stated number traced to a results/ file.
+
+
+Current state
+-------------
+Phase 0 and Phase 1 done (Phase 1 ASan: see the Phase 1 evidence line).
+Phase 1 audit follow-up: built and compile-checked; Release tests and ASan
+still to run on it before the commit.
+Next: Phase 1b (benchmark program and pilot), after the author commits
+Phase 1.

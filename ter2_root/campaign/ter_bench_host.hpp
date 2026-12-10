@@ -1,9 +1,9 @@
 #pragma once
 
 // Host state for the single-threaded root benchmarks: AC power, process
-// memory, the hybrid CPU's efficiency classes, and P-core pinning.  Windows
-// only; elsewhere every query reports "unavailable" (-1 or 0) and pinning fails,
-// so a pinned label can never be attached to an unpinned run.
+// memory, the hybrid CPU's efficiency and scheduling classes, and P-core
+// pinning.  Windows only; elsewhere every query reports "unavailable" (-1 or 0)
+// and pinning fails, so a pinned label can never be attached to an unpinned run.
 
 #include <cstddef>
 #include <vector>
@@ -83,6 +83,36 @@ struct Memory {
   return cpu >= 0 && static_cast<std::size_t>(cpu) < classes.size() ? classes[static_cast<std::size_t>(cpu)] : -1;
 }
 
+// Scheduling class of every logical processor of group 0, from the Windows
+// CPU-set information.  Within one efficiency class a higher scheduling class
+// marks the cores the platform ranks faster (Intel's favored cores: on the
+// reference Core Ultra 9 275HX, CPUs 12 and 13 report 2 and advertise 202 % of
+// nominal against 197 % for the other P-cores).  Empty if unavailable.
+[[nodiscard]] inline std::vector<int> scheduling_classes() {
+  std::vector<int> classes;
+#if defined(_WIN32)
+  ULONG length = 0;
+  GetSystemCpuSetInformation(nullptr, 0, &length, nullptr, 0);
+  std::vector<unsigned char> buffer(length);
+  auto* const first = reinterpret_cast<SYSTEM_CPU_SET_INFORMATION*>(buffer.data());
+  if (length == 0U || GetSystemCpuSetInformation(first, length, &length, nullptr, 0) == 0) {
+    return classes;
+  }
+  classes.assign(64, -1);
+  for (ULONG offset = 0; offset < length;) {
+    const auto* const info = reinterpret_cast<const SYSTEM_CPU_SET_INFORMATION*>(buffer.data() + offset);
+    if (info->Size == 0U) {
+      break;
+    }
+    if (info->Type == CpuSetInformation && info->CpuSet.Group == 0U && info->CpuSet.LogicalProcessorIndex < 64U) {
+      classes[info->CpuSet.LogicalProcessorIndex] = info->CpuSet.SchedulingClass;
+    }
+    offset += info->Size;
+  }
+#endif
+  return classes;
+}
+
 [[nodiscard]] inline int current_cpu() noexcept {
 #if defined(_WIN32)
   return static_cast<int>(GetCurrentProcessorNumber());
@@ -92,8 +122,14 @@ struct Memory {
 }
 
 // Opts the process out of Windows power throttling (EcoQoS) and hard-pins the
-// calling thread to the highest-numbered logical processor of the highest
-// efficiency class.  Returns that processor, or -1 on any failure.
+// calling thread to the preferred processor of the highest efficiency class:
+// the highest scheduling class within it (the favored cores), ties to the
+// highest-numbered processor.  Without scheduling classes this is the
+// highest-numbered processor of the class, the rule before 2026-12-10, which
+// chose CPU 23 on the reference host; this rule chooses CPU 13 there (measured
+// 2026-12-10, one core loaded: CPU 13 4.83 GHz, CPU 23 4.31 GHz).  Every
+// harness records the processor it gets (pinned_cpu / main_thread_cpu).
+// Returns that processor, or -1 on any failure.
 [[nodiscard]] inline int pin_to_p_core(const std::vector<int>& classes) {
 #if defined(_WIN32)
   PROCESS_POWER_THROTTLING_STATE state{};
@@ -103,11 +139,16 @@ struct Memory {
   if (SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state)) == 0) {
     return -1;
   }
+  const std::vector<int> scheduling = scheduling_classes();
   int best_class = -1;
+  int best_scheduling = -1;
   int chosen = -1;
   for (std::size_t cpu = 0U; cpu < classes.size(); ++cpu) {
-    if (classes[cpu] >= best_class && classes[cpu] >= 0) {
-      best_class = classes[cpu];
+    const int c = classes[cpu];
+    const int s = class_of(scheduling, static_cast<int>(cpu));
+    if (c >= 0 && (c > best_class || (c == best_class && s >= best_scheduling))) {
+      best_class = c;
+      best_scheduling = s;
       chosen = static_cast<int>(cpu);
     }
   }
