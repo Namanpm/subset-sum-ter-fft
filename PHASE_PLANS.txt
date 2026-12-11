@@ -223,7 +223,7 @@ Known costs (measured in Phase 3, not hidden):
   witness list, and witness collection is timed as its own pass.
 
 
-PHASE 1b - Benchmark program and pilot           STATUS: HARNESS SMOKE-TESTED
+PHASE 1b - Benchmark program and pilot                           STATUS: DONE
 -----------------------------------------------------------------------------
 Built (2026-12-09): ter2_root/campaign/ter_arwlf_parallel_bench_main.cpp,
 target ter_arwlf_parallel_bench (usage in the file header). One process,
@@ -266,6 +266,61 @@ Evidence (2026-12-10): Release build, no warnings; ter_arwlf_parallel_tests
 16,786 checks, 0 failures; the guard script parses and its core rule picks
 13. Not run: ter_arwlf_parallel_anchor, the full suite, ASan,
 ter_frozen_root_backends (no frozen file touched), any benchmark.
+Evidence (2026-12-10, HEAD 6c37b8e, build-full Release, before pilot 3):
+the TER2 root group, 19 CTest entries (ter_arwlf*, ter_root_*,
+ter_hash_join*, ter_a64_chqr, ter_microreport8, ter_translated_tag,
+ter_radix13*, ter_frozen_root_backends), all passed (285 s; anchor 94.5 s).
+Not run: the other 44 entries of the full suite, ASan.
+
+Pilot 3 (2026-12-10/11; results/arwlf-parallel/pilot-n108/
+n108_s0x1001_pilot3.jsonl, guard log bench_guard_pilot3.csv and
+_cores.csv). Command: --config=serial steal:8:p steal:24:all
+steal:24:all:1:4 steal:24:all:1:16 static:24:all dynamic:24:all:4
+--witness --repeats=2 --shuffle=20261210, run pilot-n108-s0x1001-r3, under
+bench_guard.ps1 -SuspendHeavy. 28 records (7 configs x 2 modes x 2
+repeats), all Completed and exact; serial and every main thread on CPU 13;
+on AC throughout. Rows: 2,252,127,651,586 in every record; predicted
+2,252,127,652,630 (overflow rows are an expectation; difference 1,044).
+Wall time, seconds, min-max over 2 repeats (speedup over serial):
+  config               digest              witness
+  serial               3,414.7-3,440.3     3,413.5-3,414.8
+  steal:8:p            503.2-503.9 (6.8x)  533.4-546.5 (6.2-6.4x)
+  steal:24:all (8)     298.5-316.4 (10.8-11.5x)  303.6-305.5 (11.2x)
+  steal:24:all:1:16    293.6-301.0 (11.3-11.7x)  301.3-302.2 (11.3x)
+  steal:24:all:1:4     316.3-327.4 (10.5-10.8x)  308.3-310.4 (11.0-11.1x)
+  dynamic:24:all:4     299.6-303.0 (11.3-11.5x)  294.2-302.2 (11.3-11.6x)
+  static:24:all        381.1-388.1 (8.9-9.0x)    621.3-621.6 (5.5x)
+Slowest thread above the mean: steal 8 4.7-10.1 %, steal 16 2.5-6.1 %,
+steal 4 6.3-11.0 %, dynamic 3.0-5.8 %, static 25.7-27.4 % (digest) and
+97.6-98.9 % (witness: one thread replays its whole share). Steals per
+24-thread steal run: 65-77. Y builds: static 645, steal 8 1,270-1,286,
+steal 16 1,384-1,389, steal 4 1,158-1,167, dynamic 1,792.
+Serial: 3,414-3,440 s on CPU 13 against 4,105-4,182 s in pilot 2 on CPU 23,
+and 0.9-1.6 % under October's 3,470-3,576 s (different host state).
+Decision: Steal, steal_batches 8 (the default, fixed before the pilot),
+grain 1, for Phase 3 and Phase 4. Steal 8, steal 16 and dynamic grain 4 are
+within the repeat spread of each other (up to 18 s on 300 s), so 2
+repeats cannot order them; the default stands rather than a pick on noise.
+Steal is the schedule that bounds witness replay (Phase 4). Dynamic grain 4
+had half the sampled peak (655 MiB against 1,330 MiB).
+Caveats, recorded and not corrected:
+- Provenance: the records say git_commit 2681f68, dirty 1. That is the
+  commit at CMake configure time; the sources compiled were the Step 6
+  tree, committed unchanged as f72d54c / 6c37b8e before the run.
+  Reconfigure build-full before Phase 3 so the field names the real commit.
+- Memory: at 2026-12-10T18:20Z (during serial digest, repeat 0) Windows
+  trimmed the process working set from about 3.0 to 1.0 GiB (Memory
+  Compression about 1.1 cores, right after AWCC was restarted). Every later
+  peak_ws_sampled starts from about 0.4 GiB, so peaks are not comparable
+  with pilot 2. Timing: that serial run took 3,440 s, repeat 1 3,415 s.
+- Guard: in the 24-thread configs it wrote 5-10 rows per ~300 s (6 s
+  interval), so the per-core clock record there is thin. By those rows
+  the P-core mean was 3.9-4.3 GHz and the E-core mean 3.9-4.4 GHz per
+  record; CPU 13 about 5.15 GHz in serial.
+- Host: Alienware Overdrive profile, CPU fans about 35-38 %, package held
+  near 96-99 C. The fans did not follow Custom 100 %; AWCC's log shows agent
+  start-up exceptions. A reboot at 23:28 local killed the first attempt
+  (no records written). F12 fan diagnostics: not run.
 
 What:
 - A new benchmark executable on the driver: loads a snapshot once, runs a
@@ -318,6 +373,9 @@ per-thread wall) is at least 5%, or the 24-thread peak working set exceeds
 numbers (a negative result, kept). If the build share is large only for
 Dynamic at small grain, the answer is a coarser grain or Static, not a new
 schedule.
+Result (pilot 3, 2026-12-11): SKIPPED. Build share at most 0.044 % in any
+configuration (Steal 8, 24 threads: 0.037-0.038 %); 24-thread sampled peak
+at most 1,844 MiB of 32,213 MiB (5.7 %). Affinity is not built.
 
 If triggered:
 - A third schedule (Affinity), new driver code only; no frozen change.
@@ -386,8 +444,9 @@ PHASE 3 - Scaling study                                     STATUS: NOT STARTED
 -----------------------------------------------------------------------------
 What (lean plan):
 - Strong scaling on the full n=108 root: 1, 2, 4, 8 threads on P-cores, then
-  12, 16, 20, 24 on all cores; one schedule (chosen from the pilot); 3
-  repeats; medians and spread.
+  12, 16, 20, 24 on all cores; one schedule, Steal with steal_batches 8
+  and grain 1 (chosen from pilot 3, Phase 1b); 3 repeats; medians and
+  spread.
 - The frozen single-thread run_arwlf in the same build and session as the
   1-thread driver; this is the speedup denominator.
 - Weak scaling; memory bandwidth; per-thread cache memory from telemetry.
@@ -448,8 +507,11 @@ Shows it is correct:
 
 Current state
 -------------
-Phase 0 and Phase 1 done (Phase 1 ASan: see the Phase 1 evidence line).
-Phase 1 audit follow-up: built and compile-checked; Release tests and ASan
-still to run on it before the commit.
-Next: Phase 1b (benchmark program and pilot), after the author commits
-Phase 1.
+(2026-12-11) Phases 0, 1 and 1b done. Pilot 3: 28 records, all exact;
+family-aware scheduling SKIPPED; Phase 3 and 4 schedule fixed as Steal,
+steal_batches 8, grain 1. ASan has not been run on the audit follow-up or
+the Step 6 code.
+Next: Phase 2 (parallel baselines). Abseil and the full IPS2Ra sorter are
+not in the repository and need the author's approval to fetch (Phase 2b:
+DuckDB likewise). Before Phase 3: reconfigure build-full (provenance), and
+settle the host cooling state (fans; F12 diagnostics), then record it.
