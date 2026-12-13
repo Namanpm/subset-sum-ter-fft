@@ -7,7 +7,9 @@
 //       [--shuffle=SEED] [--memory-limit-mib=M] [--allow-debug]
 //   SPEC = SCHEDULE:THREADS:CPUS[:GRAIN[:STEAL_BATCHES]]
 //          SCHEDULE steal|static|dynamic; CPUS p (P-cores) | e (E-cores) |
-//          all (P-cores, then E-cores) | none (unpinned); GRAIN 1 (default) ..
+//          all (P-cores, then E-cores) | none (unpinned); THREADS takes the
+//          first processors of the set in preference order (favored cores
+//          first; bench_host::preference_order); GRAIN 1 (default) ..
 //          64; STEAL_BATCHES 8 (default).
 //
 // Setup (load, plant, keys, index, family statistics) is untimed and recorded.

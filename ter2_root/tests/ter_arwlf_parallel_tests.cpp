@@ -35,6 +35,7 @@
 #include "ter_arwlf_campaign.hpp"
 #include "ter_arwlf_parallel.hpp"
 #include "ter_arwlf_whole_root.hpp"
+#include "ter_bench_host.hpp"
 #include "ter_synthetic_root.hpp"
 
 #include <algorithm>
@@ -51,6 +52,7 @@ namespace {
 namespace ac = ter::arwlf_campaign;
 namespace ap = ter::arwlf_parallel;
 namespace aw = ter::arwlf;
+namespace bench_host = ter::bench_host;
 namespace wr = ter::arwlf_whole_root;
 using namespace ter::synthetic_root;
 
@@ -661,6 +663,102 @@ void test_witness_replays() {
 }
 
 // ---------------------------------------------------------------------------
+// Processor preference order (bench_host::preference_order), on injected
+// classes, against an independent restatement of the pin rule.
+// ---------------------------------------------------------------------------
+// The pre-2026-12-11 pin_to_p_core loop, kept verbatim as the oracle for the
+// first processor of the order.
+int old_pin_choice(const std::vector<int>& efficiency, const std::vector<int>& scheduling) {
+  int best_class = -1;
+  int best_scheduling = -1;
+  int chosen = -1;
+  for (std::size_t cpu = 0U; cpu < efficiency.size(); ++cpu) {
+    const int c = efficiency[cpu];
+    const int s = bench_host::class_of(scheduling, static_cast<int>(cpu));
+    if (c >= 0 && (c > best_class || (c == best_class && s >= best_scheduling))) {
+      best_class = c;
+      best_scheduling = s;
+      chosen = static_cast<int>(cpu);
+    }
+  }
+  return chosen;
+}
+
+void test_preference_order() {
+  // Reference host (Core Ultra 9 275HX): P-cores 0,1,10,11,12,13,22,23; 12 and
+  // 13 favored; group-0 vectors padded to 64 with -1 as the queries return.
+  const std::vector<int> p_cores = {0, 1, 10, 11, 12, 13, 22, 23};
+  std::vector<int> efficiency(64, -1);
+  std::vector<int> scheduling(64, -1);
+  for (int cpu = 0; cpu < 24; ++cpu) {
+    const bool p = std::find(p_cores.begin(), p_cores.end(), cpu) != p_cores.end();
+    efficiency[static_cast<std::size_t>(cpu)] = p ? 1 : 0;
+    scheduling[static_cast<std::size_t>(cpu)] = cpu == 12 || cpu == 13 ? 2 : p ? 1 : 0;
+  }
+  const std::vector<int> expected = {13, 12, 23, 22, 11, 10, 1,  0,  21, 20, 19, 18,
+                                     17, 16, 15, 14, 9,  8,  7, 6,  5,  4,  3,  2};
+  check(bench_host::preference_order(efficiency, scheduling) == expected,
+        "preference order, reference host: favored 13, 12, then P-cores by number down, then E-cores");
+  const std::vector<int> no_scheduling = bench_host::preference_order(efficiency, {});
+  check(std::vector<int>(no_scheduling.begin(), no_scheduling.begin() + 8) ==
+            std::vector<int>({23, 22, 13, 12, 11, 10, 1, 0}),
+        "preference order without scheduling classes: highest number first (the rule before 2026-12-10)");
+  check(bench_host::preference_order(std::vector<int>(64, -1), scheduling).empty() &&
+            bench_host::preference_order({}, {}).empty(),
+        "preference order: processors without an efficiency class are left out");
+  std::vector<int> partial = scheduling;
+  partial[22] = -1;
+  const std::vector<int> partial_order = bench_host::preference_order(efficiency, partial);
+  check(partial_order[0] == 13 && partial_order[1] == 12 && partial_order[2] == 23 && partial_order[7] == 22,
+        "preference order: an unknown scheduling class ranks below every known one");
+
+  // The first processor equals the old pin rule on random class layouts.
+  std::uint64_t state = 0x5EEDF00DULL;
+  const auto next = [&state]() {
+    state += 0x9E3779B97F4A7C15ULL;
+    std::uint64_t z = state;
+    z = (z ^ (z >> 30U)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27U)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31U);
+  };
+  bool same = true;
+  for (int trial = 0; trial < 2000; ++trial) {
+    const std::size_t size = static_cast<std::size_t>(next() % 65U);
+    std::vector<int> e(size);
+    std::vector<int> s(static_cast<std::size_t>(next() % 65U));
+    for (int& v : e) {
+      v = static_cast<int>(next() % 4U) - 1;
+    }
+    for (int& v : s) {
+      v = static_cast<int>(next() % 4U) - 1;
+    }
+    const std::vector<int> order = bench_host::preference_order(e, s);
+    const int front = order.empty() ? -1 : order.front();
+    std::size_t known = 0U;
+    for (const int v : e) {
+      known += v >= 0 ? 1U : 0U;
+    }
+    same = same && front == old_pin_choice(e, s) && order.size() == known;
+  }
+  check(same, "preference order: first processor == the previous pin_to_p_core loop (2,000 random layouts)");
+
+#if defined(_WIN32)
+  const std::vector<int> host =
+      bench_host::preference_order(bench_host::efficiency_classes(), bench_host::scheduling_classes());
+  const ap::CpuClasses classes = ap::cpu_classes();
+  std::vector<int> joined = classes.performance;
+  joined.insert(joined.end(), classes.efficiency.begin(), classes.efficiency.end());
+  std::cout << "# preference order:";
+  for (const int cpu : host) {
+    std::cout << ' ' << cpu;
+  }
+  std::cout << '\n';
+  check(!host.empty() && joined == host,
+        "Windows: cpu_classes lists P-cores then E-cores in preference order");
+#endif
+}
+
+// ---------------------------------------------------------------------------
 // Pinning.
 // ---------------------------------------------------------------------------
 void test_pinning() {
@@ -858,6 +956,7 @@ int main(int argc, char** argv) {
     test_exact(69U, 0x9876U, 600U, 16U);
     test_exact(47U, 0x2727U, 600U, 1U);
     test_witness_replays();
+    test_preference_order();
     test_pinning();
     std::cout << "ter_arwlf_parallel_tests (synthetic): " << g_checks << " checks, " << g_failures
               << " failures\n";

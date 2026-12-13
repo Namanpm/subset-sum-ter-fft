@@ -5,6 +5,7 @@
 // pinning.  Windows only; elsewhere every query reports "unavailable" (-1 or 0)
 // and pinning fails, so a pinned label can never be attached to an unpinned run.
 
+#include <algorithm>
 #include <cstddef>
 #include <vector>
 
@@ -113,6 +114,34 @@ struct Memory {
   return classes;
 }
 
+// Every processor with a known efficiency class, in preference order: the
+// higher efficiency class first, within it the higher scheduling class (the
+// favored cores), ties to the higher-numbered processor.  An unknown
+// scheduling class (-1) ranks below every known one.  The rule uses only what
+// Windows reports, never a measured clock: on the reference host the P-cores
+// come out 13, 12, 23, 22, 11, 10, 1, 0.  pin_to_p_core pins to the first;
+// arwlf_parallel::cpu_classes lists P- and E-cores in this order.
+[[nodiscard]] inline std::vector<int> preference_order(const std::vector<int>& efficiency,
+                                                       const std::vector<int>& scheduling) {
+  std::vector<int> order;
+  for (std::size_t cpu = 0U; cpu < efficiency.size(); ++cpu) {
+    if (efficiency[cpu] >= 0) {
+      order.push_back(static_cast<int>(cpu));
+    }
+  }
+  std::sort(order.begin(), order.end(), [&](const int a, const int b) {
+    const int ea = class_of(efficiency, a);
+    const int eb = class_of(efficiency, b);
+    if (ea != eb) {
+      return ea > eb;
+    }
+    const int sa = class_of(scheduling, a);
+    const int sb = class_of(scheduling, b);
+    return sa != sb ? sa > sb : a > b;
+  });
+  return order;
+}
+
 [[nodiscard]] inline int current_cpu() noexcept {
 #if defined(_WIN32)
   return static_cast<int>(GetCurrentProcessorNumber());
@@ -122,9 +151,9 @@ struct Memory {
 }
 
 // Opts the process out of Windows power throttling (EcoQoS) and hard-pins the
-// calling thread to the preferred processor of the highest efficiency class:
-// the highest scheduling class within it (the favored cores), ties to the
-// highest-numbered processor.  Without scheduling classes this is the
+// calling thread to the first processor of preference_order: the highest
+// scheduling class within the highest efficiency class (the favored cores),
+// ties to the highest-numbered processor.  Without scheduling classes this is the
 // highest-numbered processor of the class, the rule before 2026-12-10, which
 // chose CPU 23 on the reference host; this rule chooses CPU 13 there (measured
 // 2026-12-10, one core loaded: CPU 13 4.83 GHz, CPU 23 4.31 GHz).  Every
@@ -139,19 +168,8 @@ struct Memory {
   if (SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state)) == 0) {
     return -1;
   }
-  const std::vector<int> scheduling = scheduling_classes();
-  int best_class = -1;
-  int best_scheduling = -1;
-  int chosen = -1;
-  for (std::size_t cpu = 0U; cpu < classes.size(); ++cpu) {
-    const int c = classes[cpu];
-    const int s = class_of(scheduling, static_cast<int>(cpu));
-    if (c >= 0 && (c > best_class || (c == best_class && s >= best_scheduling))) {
-      best_class = c;
-      best_scheduling = s;
-      chosen = static_cast<int>(cpu);
-    }
-  }
+  const std::vector<int> order = preference_order(classes, scheduling_classes());
+  const int chosen = order.empty() ? -1 : order.front();
   if (chosen < 0 ||
       SetThreadAffinityMask(GetCurrentThread(), DWORD_PTR{1} << static_cast<unsigned>(chosen)) == 0) {
     return -1;

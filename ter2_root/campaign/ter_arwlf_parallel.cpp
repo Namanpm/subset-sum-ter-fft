@@ -864,16 +864,14 @@ Status run_arwlf_parallel(const mr8::Dataset& data, const rg::RootIndex& index, 
 
 CpuClasses cpu_classes() {
   const std::vector<int> classes = bench_host::efficiency_classes();
-  int best = -1;
-  for (const int c : classes) {
-    best = std::max(best, c);
-  }
+  const std::vector<int> order = bench_host::preference_order(classes, bench_host::scheduling_classes());
   CpuClasses out;
-  for (std::size_t cpu = 0U; cpu < classes.size(); ++cpu) {
-    if (classes[cpu] < 0) {
-      continue;
-    }
-    (classes[cpu] == best ? out.performance : out.efficiency).push_back(static_cast<int>(cpu));
+  if (order.empty()) {
+    return out;
+  }
+  const int best = bench_host::class_of(classes, order.front());
+  for (const int cpu : order) {
+    (bench_host::class_of(classes, cpu) == best ? out.performance : out.efficiency).push_back(cpu);
   }
   return out;
 }

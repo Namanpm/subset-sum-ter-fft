@@ -232,6 +232,9 @@ struct Telemetry {
 
 // Logical processors of group 0 by efficiency class (Windows; empty elsewhere).
 // performance: the highest class present; efficiency: every lower class.
+// Both in bench_host::preference_order (favored cores first, so a k-thread
+// P-core run takes the k preferred P-cores and 1 thread lands on the core
+// pin_to_p_core chooses).
 struct CpuClasses {
   std::vector<int> performance;
   std::vector<int> efficiency;
