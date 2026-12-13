@@ -397,7 +397,7 @@ If triggered:
 - Cost if triggered: a few hours of code and tests, about 1-2 h machine time.
 
 
-PHASE 2 - Parallel baselines                                STATUS: NOT STARTED
+PHASE 2 - Parallel baselines                     STATUS: IMPLEMENTED, SWEEP PENDING
 -----------------------------------------------------------------------------
 What:
 - The existing hash join and K2 parallelized the same way as Phase 1.
@@ -422,6 +422,55 @@ Threads: 1, 8 and 24. Repeats: 3, medians and spread.
 
 Shows it is correct:
 - The same digest-equality tests as Phase 1, against the oracle.
+
+Implementation record (2026-12-13). The paper sweep has not been run.
+- Configure with TER_PHASE2=ON. ter_parallel_baselines links the existing
+  driver, frozen K2, the scalar hash join, Abseil 20250127.1 and IPS2Ra
+  ef3407632348f58a6ab75832a749cde99f3b9ad8 with oneTBB v2021.12.0.
+  The benchmark is ter_arwlf_parallel_baselines_bench. The CMake pins and
+  optional local archive cache are in ter2_root/cmake/Phase2Dependencies.cmake.
+- The primary snapshot is n108_s0x1001_a0, unmodified, checked against
+  paper/data/snapshot_manifest.json by SHA-256. Every configuration shares
+  one immutable workload. SplitMix64 seed 0x20261213, blocks in row-major
+  order. Each next word's low six bits give an offset 8*row+column within
+  that block. Each cell has inclusion probability 1/64. Each stratum has
+  equal weight 1/64 in the mean. Cost is reported for the sample and whole
+  root using the original proxy above, separate from predicted AVX2 rows.
+  Flat IDs s*64+t, to copy into the results README when the sweep runs:
+    71 74 23 92 164 426 498 510
+    839 906 727 925 608 814 1010 888
+    1217 1160 1362 1180 1443 1257 1271 1080
+    1989 1741 1555 1754 1895 1963 1846 1913
+    2177 2441 2263 2142 2208 2094 2421 2361
+    2759 2831 2711 2904 2853 3050 2613 2684
+    3207 3528 3221 3096 3494 3435 3570 3262
+    3843 3855 3792 4062 3938 3695 3890 3775
+- CPU 13 for serial and one worker. The complete P set is 13, 12, 23,
+  22, 11, 10, 1, 0. Only the complete 8 P and 24 all groups include 0
+  and 23. P processors precede E processors in host preference order.
+  No reduced or substituted groups. ARWLF uses Steal, grain 1, batches 8.
+  Other joins claim batches dynamically. Each K2 worker copies the Y
+  directories it uses. The hash join retains per-call validation. Abseil
+  builds a duplicate-preserving Y table per cell. IPS2Ra sorts selected X
+  and Y families once per pass, followed by circular modular merges for Q.
+  Sort and merge teams use the same CPU budget in consecutive phases.
+  The adapter orders stripe flag writes in the donor's parallelGetLevels
+  through its thread-pool API. The original small-input cutoffs remain.
+- K2 reports low-25-bit candidate pairs and expanded triples. Its 14
+  fields must equal serial K2. Full-key reporters use serial ARWLF as
+  their 14-field reference. The final residue count, hash, structural count
+  and sorted witness multiset must agree across stages. Positive digests
+  require separate witness verification even if --witness is absent.
+  A baseline witness replay reruns one cell at a time and stops once every
+  counted witness is back, as ARWLF stops after its last needed piece.
+  A zero residue count establishes an empty witness multiset. Reference
+  work is outside measured calls. Only verified complete repeats are emitted.
+- --shuffle=SEED permutes the five methods x requested thread groups per
+  repeat independently of selection. --repeats defaults to 3. The harness
+  prints min/median/max separately per method, thread count and mode.
+  --witness adds distinct timed records. Run only with explicit approval.
+- Smoke evidence on MSVC Release is confined to synthetic and n=72 checks.
+  See ter2_root/tests/README.md for the checks and remaining limits.
 
 
 PHASE 2b - Outside evidence                                 STATUS: NOT STARTED
@@ -511,7 +560,8 @@ Current state
 family-aware scheduling SKIPPED; Phase 3 and 4 schedule fixed as Steal,
 steal_batches 8, grain 1. ASan has not been run on the audit follow-up or
 the Step 6 code.
-Next: Phase 2 (parallel baselines). Abseil and the full IPS2Ra sorter are
-not in the repository and need the author's approval to fetch (Phase 2b:
-DuckDB likewise). Before Phase 3: reconfigure build-full (provenance), and
+Update 2026-12-13: Phase 2 source and bounded checks are in place. The
+64-cell paper run awaits separate approval. Phase 2b remains separate,
+including DuckDB, hardware ceilings and the survey. Before Phase 3:
+reconfigure build-full (provenance), and
 settle the host cooling state (fans; F12 diagnostics), then record it.

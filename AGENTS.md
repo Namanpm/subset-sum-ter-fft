@@ -115,6 +115,11 @@ tiled_q3report_tests  root_partition_tests
 ```
 
 The TER² root line has its own suites in `ter2_root/tests/` (see `ter2_root/README.md`).
+The optional JPDC Phase 2 comparison is enabled with `-DTER_PHASE2=ON`.
+Use the bounded Release checks in `ter2_root/tests/README.md`. Check the
+repository-root `bench.lock` before work. Leave the lock and its owner alone.
+The n=108 sweep needs separate approval. Do not use the default full suite
+as a smoke check because it includes n=108.
 
 Current benchmarks (`bench/`):
 
@@ -461,6 +466,8 @@ CLI regressions   ter_bench_cli_* (ter_full_bench), ter_tiled_sweep_cli_*
 TER² root line    ter_arwlf*, ter_a64_chqr, ter_root_*, ter_microreport8, ter_translated_tag,
                   ter_radix13*, ter_hash_join*, ter_frozen_root_backends (fails if a frozen file changes);
                   ter_arwlf_parallel_tests / ter_arwlf_parallel_anchor (parallel driver, PHASE_PLANS.txt)
+Phase 2 opt-in    ter_arwlf_phase2_sample_tests, ter_ips2ra_sort_tests,
+                  ter_arwlf_parallel_baselines_tests / _anchor / _cli_tests (CLI on Windows Release)
 ```
 
 Run the narrowest relevant target during iteration, then all relevant regression tests before completion.
@@ -518,6 +525,11 @@ Do not hide mandatory algorithm costs or charge optional research telemetry as m
 Compare identical input, semantics, thread count, build mode, optimization policy, and warm-up policy.
 
 Current benchmark executables: the nine `bench/` targets listed under Repository layout, plus the TER² root harnesses `ter_arwlf_campaign`, `ter_arwlf_bench`, `ter_root_snapshot_capture`, `ter_arwlf_whole_root`, `ter_arwlf_solve_attempt`, `ter_hash_join_bench` and `ter_arwlf_parallel_bench` (`ter2_root/campaign/`).
+
+`ter_arwlf_parallel_baselines_bench` compares five methods on one fixed sample.
+Its `--smoke` mode uses a bounded n=72 selection. Keep digest and witness
+records separate. Use serial K2 for K2's native digest and frozen ARWLF for
+full-key digests. Cross-check the final sorted witness multiset including duplicates.
 
 `ter_full_bench` measures FullTer where the chosen finite instance is actually feasible. `ter_q3report_bench` is an experimental comparison harness, not solver throughput.
 

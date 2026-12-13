@@ -206,3 +206,55 @@ set_tests_properties(ter_hash_join_cli_tests PROPERTIES TIMEOUT 30)
 add_test(NAME ter_frozen_root_backends
          COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_frozen_root_backends.cmake)
+
+option(TER_PHASE2 "Build the pinned JPDC Phase 2 comparisons" OFF)
+if(TER_PHASE2)
+    include(cmake/Phase2Dependencies.cmake)
+    if(MINGW)
+        # Expose the Windows 10 CPU-set API used by ter_bench_host.hpp.
+        target_compile_definitions(ter_arwlf_parallel PUBLIC _WIN32_WINNT=0x0A00)
+    endif()
+    function(phase2_strict target)
+        target_compile_options(${target} PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>")
+    endfunction()
+    ter2_test(ter_arwlf_phase2_sample_tests tests/ter_phase2_sample_tests.cpp campaign/ter_phase2_sample.cpp)
+    phase2_strict(ter_arwlf_phase2_sample_tests)
+    add_library(ter_parallel_baselines STATIC campaign/ter_parallel_baselines.cpp
+        campaign/ter_phase2_sample.cpp campaign/ter_abseil_join.cpp campaign/ter_ips2ra_join.cpp)
+    target_link_libraries(ter_parallel_baselines PUBLIC ter_hash_join_root ter_arwlf_parallel
+        PRIVATE absl::flat_hash_map ter_ips2ra)
+    ter_enable_strict_warnings(ter_parallel_baselines)
+    phase2_strict(ter_parallel_baselines)
+    if(WIN32)
+        set_target_properties(tbb PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+    endif()
+    ter2_test(ter_ips2ra_sort_tests tests/ter_ips2ra_sort_tests.cpp)
+    target_link_libraries(ter_ips2ra_sort_tests PRIVATE ter_parallel_baselines)
+    phase2_strict(ter_ips2ra_sort_tests)
+    ter2_test(ter_arwlf_parallel_baselines_tests tests/ter_parallel_baselines_tests.cpp
+        campaign/ter_arwlf_campaign.cpp)
+    target_link_libraries(ter_arwlf_parallel_baselines_tests PRIVATE ter_parallel_baselines)
+    set_source_files_properties(tests/ter_parallel_baselines_tests.cpp PROPERTIES
+        COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>")
+    set(phase2_anchor "${PROJECT_SOURCE_DIR}/results/root-queue-generalization/snapshots/n72_anchor.snap")
+    add_test(NAME ter_arwlf_parallel_baselines_anchor COMMAND ter_arwlf_parallel_baselines_tests "${phase2_anchor}")
+    set_tests_properties(ter_arwlf_parallel_baselines_anchor PROPERTIES SKIP_RETURN_CODE 77)
+    set_tests_properties(ter_ips2ra_sort_tests ter_arwlf_parallel_baselines_tests
+        ter_arwlf_parallel_baselines_anchor PROPERTIES TIMEOUT 60)
+    ter2_executable(ter_arwlf_parallel_baselines_bench campaign/ter_arwlf_parallel_baselines_bench_main.cpp)
+    phase2_strict(ter_arwlf_parallel_baselines_bench)
+    target_link_libraries(ter_arwlf_parallel_baselines_bench PRIVATE ter_parallel_baselines)
+    target_compile_definitions(ter_arwlf_parallel_baselines_bench PRIVATE
+        TER_PHASE2_BUILD="$<CONFIG>"
+        TER_ABSL_REV="${TER_ABSL_REV}" TER_TBB_REV="${TER_TBB_REV}" TER_IPS_REV="${TER_IPS_REV}")
+    if(WIN32)
+        target_link_libraries(ter_arwlf_parallel_baselines_bench PRIVATE bcrypt)
+        find_package(Python3 REQUIRED COMPONENTS Interpreter)
+        add_test(NAME ter_arwlf_parallel_baselines_cli_tests
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/ter_parallel_baselines_cli_tests.py"
+                "$<TARGET_FILE:ter_arwlf_parallel_baselines_bench>" "${phase2_anchor}"
+            CONFIGURATIONS Release)
+        set_tests_properties(ter_arwlf_parallel_baselines_cli_tests PROPERTIES
+            SKIP_RETURN_CODE 77 TIMEOUT 90)
+    endif()
+endif()
