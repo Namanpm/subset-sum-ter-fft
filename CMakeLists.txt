@@ -24,7 +24,10 @@ if(GIT_FOUND)
         set(TER_CONFIGURE_TIME_COMMIT "${TER_GIT_COMMIT_RAW}")
     endif()
     execute_process(
-        COMMAND "${GIT_EXECUTABLE}" status --porcelain --untracked-files=no
+        # Untracked sources count as dirty too (a new, uncommitted file is part
+        # of the build); untracked outputs and notes elsewhere do not.
+        COMMAND "${GIT_EXECUTABLE}" status --porcelain --untracked-files=normal
+                -- CMakeLists.txt src include bench tests ter2_root third_party
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         OUTPUT_VARIABLE TER_GIT_DIRTY_RAW
         OUTPUT_STRIP_TRAILING_WHITESPACE

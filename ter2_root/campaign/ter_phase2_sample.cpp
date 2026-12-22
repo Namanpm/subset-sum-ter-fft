@@ -25,6 +25,18 @@ void apply_sample(rg::RootIndex& index, const Sample& cells) {
   index.selected_count = static_cast<std::uint32_t>(cells.size());
 }
 
+std::vector<std::uint32_t> select_strata(const Sample& cells, const std::uint32_t k) {
+  if (k != 8U && k != 16U && k != 32U && k != 64U) throw std::invalid_argument("strata count must be 8, 16, 32 or 64");
+  const std::uint32_t m = k / 8U;
+  std::vector<std::uint32_t> out;
+  out.reserve(k);
+  for (std::uint32_t i = 0; i < cells.size(); ++i) {
+    const std::uint32_t r = i / 8U, c = i % 8U;
+    if ((c + 8U - r % 8U) % (8U / m) == 0U) out.push_back(cells[i]);
+  }
+  return out;
+}
+
 std::vector<int> pins(const ap::CpuClasses& classes, const std::uint32_t threads) {
   auto cpus = classes.performance;
   if (cpus.empty() || cpus.front() != 13) throw std::invalid_argument("favored CPU 13 unavailable");

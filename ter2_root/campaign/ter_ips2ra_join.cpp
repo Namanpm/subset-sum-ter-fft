@@ -7,60 +7,26 @@
 #include <chrono>
 #include <exception>
 #include <latch>
-#include <mutex>
 #include <optional>
+#include <utility>
 #include <stdexcept>
 #include <thread>
 
 namespace ter::phase2 {
 namespace {
 
-// Upstream ef34076 parallelGetLevels writes one std::vector<bool> bit
-// per stripe, potentially racing on a shared word. The public thread-pool
-// interface lets us order those writes without patching the donor. Only
-// when the serial sample has a constant first or last byte (parallel.hpp:
-// adjust_levels) is this scan executed. Hand off the mutex at its first
-// barrier. All subsequent barriers and all partitions stay parallel.
-struct Sampling {
-  bool observing = false;
-  std::uint64_t any = 0U;
-  std::uint64_t all = ~std::uint64_t{0};
-};
-
+// The donor's parallelGetLevels stripe flags (a racy std::vector<bool>) and
+// its missing stripe-boundary check are fixed by the documented patch
+// cmake/patches/ips2ra_ef34076.cmake, so the team runs unserialized.
 struct Key {
-  Sampling* sample;
-  std::uint64_t operator()(const SortEntry& v) const noexcept {
-    if (sample != nullptr && sample->observing) {
-      sample->any |= v.key;
-      sample->all &= v.key;
-    }
-    return v.key;
-  }
+  std::uint64_t operator()(const SortEntry& v) const noexcept { return v.key; }
 };
 
 struct Pool {
-  struct Sync {
-    ips2ra::ThreadJoiningThreadPool::Sync& inner;
-    std::mutex stripe;
-    std::atomic<int> remaining{0};
-
-    void barrier() {
-      // The first barrier cannot complete before every worker has
-      // released the stripe and remaining has reached zero.
-      if (remaining.load(std::memory_order_relaxed) != 0) {
-        remaining.fetch_sub(1, std::memory_order_relaxed);
-        stripe.unlock();
-      }
-      inner.barrier();
-    }
-  };
-
-  explicit Pool(ips2ra::ThreadJoiningThreadPool& pool) : team(pool), gate{pool.sync(), {}, 0} {}
+  explicit Pool(ips2ra::ThreadJoiningThreadPool& pool) : team(pool) {}
   ips2ra::ThreadJoiningThreadPool& team;
-  Sync gate;
-  Sampling sample;
   int numThreads() const { return team.numThreads(); }
-  Sync& sync() { return gate; }
+  ips2ra::ThreadJoiningThreadPool::Sync& sync() { return team.sync(); }
 
   template <class F>
   void operator()(F&& init) {
@@ -79,22 +45,15 @@ struct Pool {
         std::rethrow_exception(error);
       }
     }
-    sample.observing = true;
   }
 
   template <class F>
   void operator()(F&& sort, const int count) {
-    sample.observing = false;
-    const std::uint64_t changed = sample.any ^ sample.all;
-    const bool adjust = (changed >> 56U) == 0U || (changed & 255U) == 0U;
-    gate.remaining.store(adjust ? count : 0, std::memory_order_relaxed);
-    team([&](int id, int n) {
-      if (adjust) {
-        gate.stripe.lock();
-      }
-      sort(id, n);
-    }, count);
+    collective = true;
+    team(std::forward<F>(sort), count);
   }
+
+  bool collective = false;  // the workers have entered the sort's barriers
 };
 
 void sort_family(std::vector<SortEntry>& out, ips2ra::ThreadJoiningThreadPool* team) {
@@ -104,10 +63,21 @@ void sort_family(std::vector<SortEntry>& out, ips2ra::ThreadJoiningThreadPool* t
   auto* const begin = out.data();
   auto* const end = begin + out.size();
   if (team == nullptr) {
-    ips2ra::sort(begin, end, Key{nullptr});
+    ips2ra::sort(begin, end, Key{});
   } else {
     Pool pool(*team);
-    ips2ra::parallel::sort(begin, end, Key{&pool.sample}, pool);
+    try {
+      ips2ra::parallel::sort(begin, end, Key{}, pool);
+    } catch (...) {
+      // Failures before the collective (setup, per-thread local data) leave no
+      // worker waiting and propagate.  Inside it, the other workers would wait
+      // at a barrier forever (the donor has no collective cancellation), so end
+      // the process: the harness writes only whole verified repeats, so no
+      // partial result can escape.  A worker thread's own exception escapes
+      // its std::thread and terminates the same way.
+      if (pool.collective) { std::terminate(); }
+      throw;
+    }
   }
   // Stripe-local sortedness does not imply global order. Refuse a bad
   // return even if the join would coincidentally yield the same digest.

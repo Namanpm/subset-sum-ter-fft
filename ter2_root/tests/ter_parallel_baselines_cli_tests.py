@@ -11,7 +11,29 @@ def require(ok, reason):
         raise RuntimeError(reason)
 
 
+class HostNotApplicable(Exception):
+    """Exit 5: a host precondition (AC, CPU 13 as the favored P-core) failed.
+    It can change mid-test, so a later run may hit it; that is a skip."""
+
+
+def bench(cmd, check=False, timeout=30):
+    p = subprocess.run(cmd, timeout=timeout)
+    if p.returncode == 5:
+        raise HostNotApplicable(' '.join(cmd[2:]))
+    if check and p.returncode != 0:
+        raise RuntimeError('exit %d: %s' % (p.returncode, ' '.join(cmd[2:])))
+    return p
+
+
 def main():
+    try:
+        return checks()
+    except HostNotApplicable as e:
+        print('SKIPPED: reference host preconditions not met during: ' + str(e))
+        return 77
+
+
+def checks():
     exe, snap = sys.argv[1:]
     if not Path(snap).is_file():
         return 77
@@ -65,12 +87,34 @@ def main():
                 require(row['witnesses'] is None and row['witness_calls'] == 0, 'replay leakage')
         second = Path(tmp) / 'digest.jsonl'
         cmd[2] = '--out=' + str(second)
-        subprocess.run(cmd + ['--threads=1,8,24', '--repeats=1', '--shuffle=0'], check=True, timeout=20)
+        bench(cmd + ['--threads=1,8,24', '--repeats=1', '--shuffle=0'], check=True, timeout=20)
         digest = [json.loads(line) for line in second.read_text().splitlines()]
         require(len(digest) == 15 and all(r['mode'] == 'digest' for r in digest), 'digest-only mode')
         require([r['config'] for r in digest] ==
                 [r['config'] for r in rows if r['repeat'] == 0 and r['mode'] == 'digest'], 'shuffle drift')
-        print('75 validated n=72 records, 9 refusal checks')
+        # --resume: cut a two-repeat file back to its first repeat, resume, and
+        # require the same second-repeat order and digests as the uncut run.
+        full, cut = Path(tmp) / 'full.jsonl', Path(tmp) / 'cut.jsonl'
+        base_cmd = [exe, '--snapshot=' + snap, '--run=cli-resume', '--smoke', '--threads=1,8,24',
+                    '--repeats=2', '--shuffle=0']
+        bench(base_cmd + ['--out=' + str(full)], check=True, timeout=30)
+        whole = full.read_text().splitlines(keepends=True)
+        require(len(whole) == 30, 'resume source rows')
+        cut.write_text(''.join(whole[:15]) + whole[15][:40])
+        require(bench(base_cmd + ['--out=' + str(cut), '--resume'], timeout=10).returncode == 2,
+                'resume accepted a partial row')
+        cut.write_text(''.join(whole[:15]))
+        bench(base_cmd + ['--out=' + str(cut), '--resume'], check=True, timeout=30)
+        a = [json.loads(line) for line in whole]
+        b = [json.loads(line) for line in cut.read_text().splitlines()]
+        require([(r['repeat'], r['config'], json.dumps(r['digest'], sort_keys=True)) for r in a] ==
+                [(r['repeat'], r['config'], json.dumps(r['digest'], sort_keys=True)) for r in b], 'resume drift')
+        require([r['session_first_repeat'] for r in b] == [0] * 15 + [1] * 15, 'resume session')
+        require(bench(base_cmd + ['--out=' + str(cut), '--resume'], timeout=10).returncode == 2,
+                'resume of a complete run')
+        require(bench(base_cmd + ['--out=' + str(Path(tmp) / 'none.jsonl'), '--resume'],
+                               timeout=10).returncode == 2, 'resume without output')
+        print('105 validated n=72 records, 9 refusal checks, 3 resume refusals')
     return 0
 
 

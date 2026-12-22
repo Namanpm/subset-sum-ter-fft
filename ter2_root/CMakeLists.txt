@@ -246,7 +246,8 @@ if(TER_PHASE2)
     target_link_libraries(ter_arwlf_parallel_baselines_bench PRIVATE ter_parallel_baselines)
     target_compile_definitions(ter_arwlf_parallel_baselines_bench PRIVATE
         TER_PHASE2_BUILD="$<CONFIG>"
-        TER_ABSL_REV="${TER_ABSL_REV}" TER_TBB_REV="${TER_TBB_REV}" TER_IPS_REV="${TER_IPS_REV}")
+        TER_ABSL_REV="${TER_ABSL_REV}" TER_TBB_REV="${TER_TBB_REV}" TER_IPS_REV="${TER_IPS_REV}"
+        TER_IPS_PATCH="${TER_IPS_PATCH}")
     if(WIN32)
         target_link_libraries(ter_arwlf_parallel_baselines_bench PRIVATE bcrypt)
         find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -255,6 +256,45 @@ if(TER_PHASE2)
                 "$<TARGET_FILE:ter_arwlf_parallel_baselines_bench>" "${phase2_anchor}"
             CONFIGURATIONS Release)
         set_tests_properties(ter_arwlf_parallel_baselines_cli_tests PROPERTIES
-            SKIP_RETURN_CODE 77 TIMEOUT 90)
+            SKIP_RETURN_CODE 77 TIMEOUT 180)
     endif()
+endif()
+
+# JPDC Phase 2b (PHASE_PLANS.txt): DuckDB on the Phase 2 sample.  New targets
+# only; no build-time dependency (the runner launches an installed duckdb.exe).
+# Independent of TER_PHASE2, so it needs none of the pinned Phase 2 archives.
+option(TER_PHASE2B "Build the JPDC Phase 2b DuckDB comparison (Windows)" OFF)
+if(TER_PHASE2B)
+    if(NOT WIN32)
+        message(FATAL_ERROR "TER_PHASE2B requires Windows (CPU sets, BCrypt SHA-256, process affinity)")
+    endif()
+    add_library(ter_duckdb_root STATIC campaign/ter_duckdb_root.cpp campaign/ter_phase2_sample.cpp
+        campaign/ter_arwlf_campaign.cpp)
+    target_link_libraries(ter_duckdb_root PUBLIC ter_arwlf_parallel bcrypt)
+    target_include_directories(ter_duckdb_root PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/campaign")
+    ter_enable_strict_warnings(ter_duckdb_root)
+    target_compile_options(ter_duckdb_root PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>")
+    foreach(phase2b_target ter_duckdb_export ter_duckdb_root_bench ter_duckdb_root_check)
+        string(REPLACE "ter_duckdb_" "" phase2b_stem "${phase2b_target}")
+        ter2_executable(${phase2b_target} campaign/ter_duckdb_${phase2b_stem}_main.cpp)
+        target_link_libraries(${phase2b_target} PRIVATE ter_duckdb_root)
+        target_compile_options(${phase2b_target} PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>")
+        target_compile_definitions(${phase2b_target} PRIVATE TER_PHASE2B_BUILD="$<CONFIG>")
+    endforeach()
+    # Library tests (no snapshot): completeness rule, export hashes, and the
+    # join SQL run by the installed DuckDB against a brute-force oracle.
+    ter2_test(ter_duckdb_root_tests tests/ter_duckdb_root_tests.cpp)
+    target_link_libraries(ter_duckdb_root_tests PRIVATE ter_duckdb_root)
+    target_compile_options(ter_duckdb_root_tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>")
+    # Export, run and check on the n=72 smoke, plus refusals and --resume.
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME ter_duckdb_root_cli_tests
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/ter_duckdb_root_cli_tests.py"
+            "$<TARGET_FILE:ter_duckdb_export>" "$<TARGET_FILE:ter_duckdb_root_bench>"
+            "$<TARGET_FILE:ter_duckdb_root_check>"
+            "${PROJECT_SOURCE_DIR}/results/root-queue-generalization/snapshots/n72_anchor.snap"
+        CONFIGURATIONS Release)
+    set_tests_properties(ter_duckdb_root_tests ter_duckdb_root_cli_tests PROPERTIES SKIP_RETURN_CODE 77)
+    set_tests_properties(ter_duckdb_root_tests PROPERTIES TIMEOUT 120)
+    set_tests_properties(ter_duckdb_root_cli_tests PROPERTIES TIMEOUT 300)
 endif()

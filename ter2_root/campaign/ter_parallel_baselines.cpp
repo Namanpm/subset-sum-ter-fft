@@ -144,6 +144,10 @@ void check_inputs(const Backend backend, const mr8::Dataset& data, const rg::Roo
     }
     if (backend == Backend::Arwlf) charge(arwlf::kLeaves, sizeof(arwlf::LeafTables));
   }
+  // The original hash join runs once per batch; check its O(postings) input
+  // contract once here (plan time) and let each call skip it.
+  if (backend == Backend::Hash && !hash_join_root::valid_posting_arrays(data, keys, proto.authority))
+    throw std::invalid_argument("hash join posting arrays");
   if (backend == Backend::Abseil && largest_y) {
     // At most one live table per worker. Budget four slots per posting
     // for load factor and power-of-two rounding, plus links and controls.
@@ -188,7 +192,7 @@ Result run(const Backend backend, const mr8::Dataset& data, const rg::RootIndex&
   const auto count = tel.launched;
   const auto budget = options.memory_limit_bytes / count;
   std::vector<Slot> slots(count);
-  // Bound the number of whole-input validation passes in the original hash join.
+  // Dynamic batches: about four claims per worker (one call for one thread).
   const auto batch = count == 1 ? tel.cells : (tel.cells + 4U * count - 1U) / (4U * count);
   Sorted sorted;
   std::atomic<std::uint32_t> next{0};
@@ -243,7 +247,7 @@ Result run(const Backend backend, const mr8::Dataset& data, const rg::RootIndex&
         } else if (backend == Backend::Hash) {
           namespace hj = ter::hash_join_root;
           hj::Telemetry info;
-          const auto status = hj::run_hash_join(data, part, keys, {budget - sizeof(Slot)}, sink, &info);
+          const auto status = hj::run_hash_join(data, part, keys, {budget - sizeof(Slot), true}, sink, &info);
           if (status == hj::Status::ResourceLimit) throw std::length_error("hash join resource limit");
           if (status != hj::Status::Completed) throw std::invalid_argument(hj::status_label(status));
           th.index_bytes_sum += info.auxiliary_bytes;

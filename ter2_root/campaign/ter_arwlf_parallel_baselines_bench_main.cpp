@@ -1,5 +1,8 @@
 // Phase 2. --smoke accepts only the n=72 anchor and 24 cells.
-// The paper mode accepts only the exact preregistered n=108 snapshot.
+// The paper mode accepts only the exact preregistered n=108 snapshot, on the
+// 64-cell sample or, with --cells=K (8, 16 or 32), on phase2::select_strata,
+// the declared reduced selection that ter_duckdb_export --cells=K also uses.
+// --resume continues an interrupted campaign after its last complete repeat.
 #include "ter_phase2_sample.hpp"
 #include "ter_bench_host.hpp"
 #include "ter_microreport8_kernels.hpp"
@@ -13,6 +16,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <iterator>
 #include <numeric>
 #include <optional>
 #include <random>
@@ -43,6 +47,7 @@ struct Measured {
   p::Result result;
   double ws_before_mib = 0, peak_ws_sampled_mib = 0, wall_ms = 0;
   int cpu_start = -1, cpu_end = -1;
+  bool ac_steady = true;  // AC seen on in every sample, not only at start and end
 };
 
 // Formatting and working-set sampling from the Phase 1b harness.
@@ -143,15 +148,19 @@ template <typename T, typename F>
   });
 }
 // Runs `body` (which times itself) while a sampler thread tracks the working
-// set; the sampler starts before and is joined after the timed region.
+// set and AC power every kSampleMs; the sampler starts before and is joined
+// after the timed region.  A mains drop shorter than one sample can still be
+// missed; the guard log records AC independently.
 template <typename F>
 void sampled(Measured& m, const F& body) {
   m.ws_before_mib = host::process_memory().working_set_mib;
   std::atomic<bool> done{false};
   double peak = m.ws_before_mib;
-  std::thread sampler([&done, &peak] {
+  bool ac = true;
+  std::thread sampler([&done, &peak, &ac] {
     while (!done.load(std::memory_order_acquire)) {
       peak = std::max(peak, host::process_memory().working_set_mib);
+      ac = ac && host::ac_line_status() == 1;
       std::this_thread::sleep_for(std::chrono::milliseconds(kSampleMs));
     }
   });
@@ -165,6 +174,25 @@ void sampled(Measured& m, const F& body) {
   done.store(true, std::memory_order_release);
   sampler.join();
   m.peak_ws_sampled_mib = std::max(peak, host::process_memory().working_set_mib);
+  m.ac_steady = ac && host::ac_line_status() == 1;
+}
+
+// Raw value of "key" in one JSONL row written by this harness: the text of a
+// string without its quotes, or the literal up to the next ',' or '}'.  The
+// rows hold no escaped quotes in the fields read back.
+std::optional<std::string> field(const std::string& line, const std::string& key) {
+  const std::string tag = "\"" + key + "\":";
+  const auto at = line.find(tag);
+  if (at == std::string::npos) return std::nullopt;
+  auto begin = at + tag.size();
+  if (begin < line.size() && line[begin] == '"') {
+    const auto end = line.find('"', ++begin);
+    if (end == std::string::npos) return std::nullopt;
+    return line.substr(begin, end - begin);
+  }
+  const auto end = line.find_first_of(",}", begin);
+  if (end == std::string::npos) return std::nullopt;
+  return line.substr(begin, end - begin);
 }
 
 struct Args {
@@ -173,7 +201,8 @@ struct Args {
   std::uint32_t repeats = 3;
   std::optional<std::uint64_t> shuffle;
   std::uint32_t memory_mib = 16384;
-  bool witness = false, smoke = false;
+  std::uint32_t cells = 64;
+  bool witness = false, smoke = false, resume = false;
 };
 
 template<class T>
@@ -201,9 +230,11 @@ Args parse(int argc, char** argv) {
     else if (key == "--repeats") a.repeats = number<std::uint32_t>(val);
     else if (key == "--shuffle") a.shuffle = number<std::uint64_t>(val);
     else if (key == "--memory-limit-mib") a.memory_mib = number<std::uint32_t>(val);
+    else if (key == "--cells") a.cells = number<std::uint32_t>(val);
     else if (key == "--sample-seed" && val == hex(p::sample_seed)) continue;
     else if (arg == "--witness") a.witness = true;
     else if (arg == "--smoke") a.smoke = true;
+    else if (arg == "--resume") a.resume = true;
     else if (key == "--threads") {
       a.threads.clear();
       std::istringstream in(val);
@@ -218,9 +249,43 @@ Args parse(int argc, char** argv) {
     } else throw std::invalid_argument("invalid option " + arg);
   }
   if (a.snapshot.empty() || a.out.empty() || a.run.empty() || !a.repeats || !a.memory_mib ||
-      a.run.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-.") != std::string::npos ||
-      std::filesystem::exists(a.out)) throw std::invalid_argument("expected snapshot, new output, run ID and positive limits");
+      a.run.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-.") != std::string::npos)
+    throw std::invalid_argument("expected snapshot, output, run ID and positive limits");
+  if (a.cells != 8 && a.cells != 16 && a.cells != 32 && a.cells != 64)
+    throw std::invalid_argument("--cells must be 8, 16, 32 or 64");
+  if (a.smoke && a.cells != 64) throw std::invalid_argument("--smoke fixes its 24 cells; drop --cells");
+  if (std::filesystem::exists(a.out) != a.resume)
+    throw std::invalid_argument(a.resume ? "--resume needs the existing output" : "output exists; pass --resume to continue it");
   return a;
+}
+
+// --resume: the existing output must hold whole repeats written by this same
+// binary for the same run, input, sample, order seed, memory limit and thread
+// set.  Repeats are appended whole and flushed, so anything else (a partial
+// line, a foreign row) is refused rather than repaired.  Returns the number of
+// complete repeats.
+std::uint32_t completed_repeats(const Args& a, const std::size_t rows_per_repeat,
+                                const std::vector<std::pair<std::string, std::string>>& identity) {
+  std::ifstream in(a.out, std::ios::binary);
+  if (!in) throw std::invalid_argument("cannot read output to resume");
+  const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  if (text.empty() || text.back() != '\n') throw std::invalid_argument("output ends mid-row; refusing to resume");
+  std::size_t rows = 0;
+  for (std::size_t begin = 0; begin < text.size();) {
+    const auto end = text.find('\n', begin);
+    const std::string line = text.substr(begin, end - begin);
+    begin = end + 1;
+    for (const auto& [key, value] : identity) {
+      if (field(line, key) != value) throw std::invalid_argument("row " + std::to_string(rows) + " differs in " + key);
+    }
+    if (field(line, "repeat") != std::to_string(rows / rows_per_repeat))
+      throw std::invalid_argument("row " + std::to_string(rows) + " out of repeat order");
+    ++rows;
+  }
+  if (rows % rows_per_repeat != 0) throw std::invalid_argument("output holds a partial repeat");
+  const auto done = rows / rows_per_repeat;
+  if (done >= a.repeats) throw std::invalid_argument("all repeats already complete");
+  return static_cast<std::uint32_t>(done);
 }
 
 std::string snapshot_hash(const std::string& path) {
@@ -414,6 +479,21 @@ int campaign(const Args& a) {
     return 5;
   }
   if (host::process_memory().working_set_mib >= a.memory_mib) return 2;
+#if defined(_WIN32)
+  // Hard ceiling: committed memory past --memory-limit-mib fails to allocate
+  // (the run then fails closed) instead of paging and distorting timings.
+  host::MemoryJob job;
+  if (!job.create(std::size_t{a.memory_mib} << 20U, false) || !job.assign(GetCurrentProcess())) {
+    std::cerr << "HostNotApplicable: cannot set the process memory ceiling\n";
+    return 5;
+  }
+  char exe_path[MAX_PATH]{};
+  const DWORD exe_len = GetModuleFileNameA(nullptr, exe_path, MAX_PATH);
+  if (exe_len == 0 || exe_len >= MAX_PATH) throw std::runtime_error("cannot locate the executable");
+  const auto exe_sha = snapshot_hash(exe_path);
+#else
+  const std::string exe_sha = "unavailable";
+#endif
 
   // Pinned to paper/data/snapshot_manifest.json. Reject a renamed or changed input.
   const auto start = Clock::now();
@@ -439,11 +519,13 @@ int campaign(const Args& a) {
   rg::build_root_index(data, index);
   const auto sample = p::sample();
   p::apply_sample(index, sample);
-  const std::vector<std::uint32_t> cells(sample.begin(), a.smoke ? sample.begin() + 24 : sample.end());
-  if (a.smoke) {
-    for (std::size_t i = cells.size(); i < sample.size(); ++i) index.selected[sample[i]] = 0;
-    index.selected_count = static_cast<std::uint32_t>(cells.size());
-  }
+  const std::vector<std::uint32_t> cells = a.smoke ? std::vector<std::uint32_t>(sample.begin(), sample.begin() + 24)
+                                                   : p::select_strata(sample, a.cells);
+  index.selected.fill(0);
+  for (const auto id : cells) index.selected[id] = 1;
+  index.selected_count = static_cast<std::uint32_t>(cells.size());
+  const std::string kind = a.smoke ? "smoke" : a.cells == 64 ? "stratified_64"
+                                             : "stratified_" + std::to_string(a.cells) + "_of_64";
   const auto indexed = Clock::now();
   const auto stats = ap::family_stats(keys);
   const auto prepared = Clock::now();
@@ -475,26 +557,27 @@ int campaign(const Args& a) {
     k2 = reference(in, true);
     full = reference(in, false);
   });
-  if (refs.peak_ws_sampled_mib > a.memory_mib) throw std::length_error("reference memory limit");
+  if (refs.peak_ws_sampled_mib > a.memory_mib || host::peak_working_set_mib() > a.memory_mib)
+    throw std::length_error("reference memory limit");
   if (k2.witnesses != full.witnesses || k2.digest.residue_sum != full.digest.residue_sum ||
       k2.digest.structural != full.digest.structural) throw std::runtime_error("reference disagreement");
   Json base;
   const auto selection = array(cells, [](auto id) { return std::to_string(id); });
   base.str("run_id", a.run).str("root", a.smoke ? "n72_anchor" : "n108_s0x1001_a0")
       .str("root_seed", hex(work->seed)).u64("n", work->n).u64("Q", keys.full_bits).u64("W", keys.residual_bits)
-      .str("snapshot_sha256", sha).str("sample_kind", a.smoke ? "smoke" : "stratified_64")
+      .str("snapshot_sha256", sha).str("sample_kind", kind).u64("sample_size", cells.size())
       .str("sample_seed", hex(p::sample_seed)).str("sample_rule", "splitmix64_block8_v1")
       .raw("sample_cells", selection).str("sample_id", sha + "/" + hex(p::sample_seed) + "/" + selection)
       .num("sample_mean_cost", static_cast<double>(selected) / index.selected_count, 6)
       .num("whole_mean_cost", static_cast<double>(total) / 4096.0, 6)
       .str("git_commit", TER_CONFIGURE_TIME_COMMIT).i64("git_dirty_at_configure", TER_CONFIGURE_TIME_DIRTY)
-      .str("compiler", compiler()).str("build", TER_PHASE2_BUILD).str("abseil", TER_ABSL_REV)
+      .str("executable_sha256", exe_sha).str("compiler", compiler()).str("build", TER_PHASE2_BUILD).str("abseil", TER_ABSL_REV)
 #ifdef TER_NATIVE_OPT_ENABLED
       .flag("native_opt", true)
 #else
       .flag("native_opt", false)
 #endif
-      .str("ips2ra", TER_IPS_REV).str("onetbb", TER_TBB_REV)
+      .str("ips2ra", TER_IPS_REV).str("ips2ra_patch", TER_IPS_PATCH).str("onetbb", TER_TBB_REV)
       .u64("p_processors", classes.performance.size()).u64("e_processors", classes.efficiency.size())
       .i64("main_thread_cpu", pinned).num("physical_ram_mib", physical_ram_mib(), 0)
       .u64("memory_limit_mib", a.memory_mib).num("setup_load_ms", ms_between(start, loaded), 3)
@@ -507,15 +590,32 @@ int campaign(const Args& a) {
 
   std::mt19937_64 rng(a.shuffle.value_or(0));
   std::vector<std::size_t> order(configs.size());
-  std::vector<std::array<std::vector<double>, 2>> times(configs.size());
-#if defined(_WIN32)
-  File out;
-#endif
-  for (std::uint32_t rep = 0; rep < a.repeats; ++rep) {
+  const auto next_order = [&] {
     std::iota(order.begin(), order.end(), std::size_t{0});
     if (a.shuffle) {
       for (auto i = order.size(); i > 1; --i) std::swap(order[i - 1], order[rng() % i]);
     }
+  };
+  std::string thread_set;
+  for (const auto n : a.threads) thread_set += (thread_set.empty() ? "" : ",") + std::to_string(n);
+  // Rows are written for the digest pass, and for the witness pass with --witness.
+  const std::size_t rows_per_repeat = configs.size() * (a.witness ? 2U : 1U);
+  std::uint32_t first = 0;
+  if (a.resume) {
+    first = completed_repeats(a, rows_per_repeat, {
+        {"run_id", a.run}, {"snapshot_sha256", sha}, {"sample_id", sha + "/" + hex(p::sample_seed) + "/" + selection},
+        {"executable_sha256", exe_sha}, {"order_seed", a.shuffle ? std::to_string(*a.shuffle) : "-1"},
+        {"memory_limit_mib", std::to_string(a.memory_mib)}, {"thread_set", thread_set},
+        {"repeats_planned", std::to_string(a.repeats)}});
+    for (std::uint32_t rep = 0; rep < first; ++rep) next_order();  // the same RNG stream as one session
+  }
+  base.str("thread_set", thread_set).u64("repeats_planned", a.repeats).u64("session_first_repeat", first);
+  std::vector<std::array<std::vector<double>, 2>> times(configs.size());
+#if defined(_WIN32)
+  File out;
+#endif
+  for (std::uint32_t rep = first; rep < a.repeats; ++rep) {
+    next_order();
     std::string pending;
     for (std::size_t pos = 0; pos < order.size(); ++pos) {
       const auto& cfg = configs[order[pos]];
@@ -526,7 +626,8 @@ int campaign(const Args& a) {
         if (witness && !a.witness && ref.witnesses.empty()) continue;
         if (host::ac_line_status() != 1) throw std::runtime_error("AC lost");
         const auto m = measure(in, cfg, witness);
-        if (host::ac_line_status() != 1 || m.peak_ws_sampled_mib > a.memory_mib)
+        if (host::ac_line_status() != 1 || !m.ac_steady || m.peak_ws_sampled_mib > a.memory_mib ||
+            host::peak_working_set_mib() > a.memory_mib)
           throw std::runtime_error("AC or memory constraint failed");
         auto row = base;
         row.u64("repeat", rep).u64("position", pos).str("utc", utc_now()).i64("ac_start", 1).i64("ac_end", 1);
@@ -537,12 +638,15 @@ int campaign(const Args& a) {
         }
       }
     }
-    // Open exclusively only after the first complete repeat has passed.
+    // Open only after this session's first complete repeat has passed:
+    // exclusively when new, for appending when resuming.
 #if defined(_WIN32)
-    if (!rep) {
-      out.handle = CreateFileA(a.out.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW,
-                               FILE_ATTRIBUTE_NORMAL, nullptr);
-      if (out.handle == INVALID_HANDLE_VALUE) throw std::runtime_error("cannot create new JSONL");
+    if (out.handle == INVALID_HANDLE_VALUE) {
+      out.handle = a.resume ? CreateFileA(a.out.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                          FILE_ATTRIBUTE_NORMAL, nullptr)
+                            : CreateFileA(a.out.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW,
+                                          FILE_ATTRIBUTE_NORMAL, nullptr);
+      if (out.handle == INVALID_HANDLE_VALUE) throw std::runtime_error("cannot open JSONL");
     }
     DWORD written = 0;
     if (pending.size() > std::numeric_limits<DWORD>::max() ||

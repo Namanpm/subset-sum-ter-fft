@@ -18,6 +18,11 @@ struct Config {
   // Auxiliary hash slots and duplicate-posting storage, excluding borrowed
   // inputs and caller-owned sink output. No allocation in the probe loop.
   std::size_t memory_limit_bytes = std::numeric_limits<std::size_t>::max();
+  // True only when the caller has already run valid_posting_arrays on these
+  // exact (immutable) inputs; skips that O(postings) pass.  Repeated calls on
+  // one workload (the Phase 2 driver runs one call per batch) then validate
+  // once instead of once per call.
+  bool posting_arrays_validated = false;
 };
 
 struct Telemetry {
@@ -39,5 +44,13 @@ struct Telemetry {
                                    const a64::FamilyKeys& keys, const Config& config,
                                    rg::RootSink& sink, Telemetry* telemetry = nullptr);
 [[nodiscard]] const char* status_label(Status status) noexcept;
+
+// The O(postings) input check run_hash_join performs unless
+// Config::posting_arrays_validated: key/high arrays aligned with the postings,
+// keys inside their W and H bit ranges and consistent with the posting values,
+// and (when `authority` is set) EntryIds inside the authority list sizes.
+// Requires the O(1) key-shape checks of run_hash_join to hold.
+[[nodiscard]] bool valid_posting_arrays(const mr8::Dataset& data, const a64::FamilyKeys& keys,
+                                        const translated_tag::AuthorityTables* authority) noexcept;
 
 }  // namespace ter::hash_join_root

@@ -61,6 +61,30 @@ bool authority_layout(const ter::translated_tag::AuthorityTables& authority) noe
 
 }  // namespace
 
+bool valid_posting_arrays(const mr8::Dataset& data, const a64::FamilyKeys& keys,
+                          const ter::translated_tag::AuthorityTables* const authority) noexcept {
+  const std::uint64_t residual_mask = (std::uint64_t{1} << keys.residual_bits) - 1U;
+  const std::uint32_t hi_mask = (1U << keys.hi_bits) - 1U;
+  const std::array<const std::array<std::vector<mr8::Posting>, rg::kFamilies>*, 3> families{
+      &data.q_family, &data.x_family, &data.y_family};
+  for (std::size_t l = 0U; l < 3U; ++l) {
+    for (std::uint32_t f = 0U; f < rg::kFamilies; ++f) {
+      const auto& postings = (*families[l])[f];
+      if (postings.size() != keys.key[l][f].size() || postings.size() != keys.hi[l][f].size()) {
+        return false;
+      }
+      for (std::size_t i = 0U; i < postings.size(); ++i) {
+        if (keys.key[l][f][i] > residual_mask || keys.hi[l][f][i] > hi_mask ||
+            (keys.key[l][f][i] & mr8::kResidualMask) != postings[i].value ||
+            (authority != nullptr && postings[i].id >= authority->list_sizes[l])) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
 const char* status_label(const Status status) noexcept {
   switch (status) {
     case Status::Completed: return "Completed";
@@ -83,24 +107,10 @@ Status run_hash_join(const mr8::Dataset& data, const rg::RootIndex& index,
   }
   const std::uint64_t residual_mask = (std::uint64_t{1} << keys.residual_bits) - 1U;
   const std::uint32_t hi_mask = (1U << keys.hi_bits) - 1U;
-  const std::array<const std::array<std::vector<mr8::Posting>, rg::kFamilies>*, 3> families{
-      &data.q_family, &data.x_family, &data.y_family};
   // Validate before mutation/allocation, never per pair. Public FamilyKeys can
   // be manually constructed; ok=true alone is not a memory-safety contract.
-  for (std::size_t l = 0U; l < 3U; ++l) {
-    for (std::uint32_t f = 0U; f < rg::kFamilies; ++f) {
-      const auto& postings = (*families[l])[f];
-      if (postings.size() != keys.key[l][f].size() || postings.size() != keys.hi[l][f].size()) {
-        return Status::InvalidInput;
-      }
-      for (std::size_t i = 0U; i < postings.size(); ++i) {
-        if (keys.key[l][f][i] > residual_mask || keys.hi[l][f][i] > hi_mask ||
-            (keys.key[l][f][i] & mr8::kResidualMask) != postings[i].value ||
-            (sink.authority != nullptr && postings[i].id >= sink.authority->list_sizes[l])) {
-          return Status::InvalidInput;
-        }
-      }
-    }
+  if (!config.posting_arrays_validated && !valid_posting_arrays(data, keys, sink.authority)) {
+    return Status::InvalidInput;
   }
 
   std::size_t max_targets = 0U;

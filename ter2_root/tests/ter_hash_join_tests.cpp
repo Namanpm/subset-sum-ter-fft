@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <iostream>
 #include <limits>
 #include <string>
@@ -97,6 +98,17 @@ void compare(sr::Synthetic& root, const bool compare_backends) {
     }
   }
   check(telemetry.logical_pairs == pairs, tag + " counts selected logical pair mass even for empty Y");
+  // The pre-validated path must give the identical result.
+  check(hj::valid_posting_arrays(*root.data, root.keys, &authority), tag + " posting arrays validate");
+  const rg::OutputDigest validated = sink.digest;
+  const std::size_t found = actual.size();
+  hj::Config skip;
+  skip.posting_arrays_validated = true;
+  sink.reset();
+  actual.clear();
+  check(hj::run_hash_join(*root.data, root.index, root.keys, skip, sink) == hj::Status::Completed &&
+            std::memcmp(&sink.digest, &validated, sizeof(validated)) == 0 && actual.size() == found,
+        tag + " pre-validated call equals the validating call");
   if (compare_backends && status == hj::Status::Completed) {
     sink.reset();
     ter::a64::run_k2_wide(*root.data, root.index, root.keys, sink, nullptr, false);
@@ -186,6 +198,7 @@ void test_failure_contract() {
   }
   check(hj::run_hash_join(*root.data, root.index, root.keys, hj::Config{}, sink) == hj::Status::InvalidInput,
         "out-of-domain residual rejected");
+  check(!hj::valid_posting_arrays(*root.data, root.keys, nullptr), "standalone check rejects the residual");
   check(sink.digest.triples == 123U, "all input refusals are nonmutating");
   sr::build_keys(root);
   sink.data = nullptr;

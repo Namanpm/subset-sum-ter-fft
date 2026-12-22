@@ -35,6 +35,7 @@ namespace ter::bench_host {
 struct Memory {
   double working_set_mib = 0.0;
   double peak_working_set_mib = 0.0;
+  double peak_commit_mib = 0.0;  // peak committed private memory (PeakPagefileUsage)
 };
 
 [[nodiscard]] inline Memory process_memory() noexcept {
@@ -44,10 +45,44 @@ struct Memory {
   if (GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)) != 0) {
     memory.working_set_mib = static_cast<double>(counters.WorkingSetSize) / (1024.0 * 1024.0);
     memory.peak_working_set_mib = static_cast<double>(counters.PeakWorkingSetSize) / (1024.0 * 1024.0);
+    memory.peak_commit_mib = static_cast<double>(counters.PeakPagefileUsage) / (1024.0 * 1024.0);
   }
 #endif
   return memory;
 }
+
+#if defined(_WIN32)
+// A job object that caps the committed private memory of each process in it:
+// an allocation past the cap fails instead of paging.  With kill_on_close
+// every process in it is terminated when the last job handle closes, which
+// includes a crash of the process holding the handle.  Never set kill_on_close
+// on a job holding the current process: closing the handle would kill it.
+class MemoryJob {
+ public:
+  MemoryJob() = default;
+  MemoryJob(const MemoryJob&) = delete;
+  MemoryJob& operator=(const MemoryJob&) = delete;
+  ~MemoryJob() {
+    if (handle_ != nullptr) { CloseHandle(handle_); }
+  }
+  // False on any failure; the job is then unusable.
+  [[nodiscard]] bool create(const std::size_t cap_bytes, const bool kill_on_close) noexcept {
+    handle_ = CreateJobObjectW(nullptr, nullptr);
+    if (handle_ == nullptr) { return false; }
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+    limits.BasicLimitInformation.LimitFlags =
+        JOB_OBJECT_LIMIT_PROCESS_MEMORY | (kill_on_close ? JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE : 0U);
+    limits.ProcessMemoryLimit = cap_bytes;
+    return SetInformationJobObject(handle_, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) != 0;
+  }
+  [[nodiscard]] bool assign(HANDLE process) const noexcept {
+    return handle_ != nullptr && AssignProcessToJobObject(handle_, process) != 0;
+  }
+
+ private:
+  HANDLE handle_ = nullptr;
+};
+#endif
 
 [[nodiscard]] inline double peak_working_set_mib() noexcept { return process_memory().peak_working_set_mib; }
 

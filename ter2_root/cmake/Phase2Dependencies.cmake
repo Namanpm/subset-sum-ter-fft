@@ -5,8 +5,9 @@ function(phase2_source name archive url hash)
     if(TER_PHASE2_ARCHIVES)
         get_filename_component(url "${TER_PHASE2_ARCHIVES}/${archive}.tar.gz" ABSOLUTE BASE_DIR "${PROJECT_SOURCE_DIR}")
     endif()
+    # ARGN: an optional PATCH_COMMAND applying a documented donor patch (cmake/patches).
     FetchContent_Declare(${name} URL "${url}" URL_HASH "SHA256=${hash}"
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE TIMEOUT 60 SOURCE_SUBDIR ter_no_auto_build)
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE TIMEOUT 60 SOURCE_SUBDIR ter_no_auto_build ${ARGN})
     FetchContent_MakeAvailable(${name})
     set(${name}_SOURCE_DIR "${${name}_SOURCE_DIR}" PARENT_SCOPE)
     set(${name}_BINARY_DIR "${${name}_BINARY_DIR}" PARENT_SCOPE)
@@ -21,8 +22,12 @@ phase2_source(abseil abseil "https://codeload.github.com/abseil/abseil-cpp/tar.g
     b396401fd29e2e679cace77867481d388c807671dc2acc602a0259eeb79b7811)
 phase2_source(onetbb tbb-${TER_TBB_REV} "https://codeload.github.com/uxlfoundation/oneTBB/tar.gz/${TER_TBB_REV}"
     c7bb7aa69c254d91b8f0041a71c5bcc3936acb64408a1719aec0b2b7639dd84f)
+# The archive hash pins the unmodified donor. The patch (stripe-boundary check
+# and std::vector<bool> race in parallelGetLevels) is documented in its script.
+set(TER_IPS_PATCH ef34076-stripe-boundary)
 phase2_source(ips2ra ips2ra "https://codeload.github.com/ips4o/ips2ra/tar.gz/${TER_IPS_REV}"
-    a4129b17d2ed5ab0c51c3b59880ad3ed99f7c30c4bfe353e53ca1545eb34310d)
+    a4129b17d2ed5ab0c51c3b59880ad3ed99f7c30c4bfe353e53ca1545eb34310d
+    PATCH_COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_LIST_DIR}/patches/ips2ra_ef34076.cmake")
 
 set(ABSL_BUILD_TESTING OFF)
 set(ABSL_PROPAGATE_CXX_STD ON)
