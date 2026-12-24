@@ -397,7 +397,7 @@ If triggered:
 - Cost if triggered: a few hours of code and tests, about 1-2 h machine time.
 
 
-PHASE 2 - Parallel baselines                     STATUS: IMPLEMENTED, SWEEP PENDING
+PHASE 2 - Parallel baselines                          STATUS: SWEEP DONE
 -----------------------------------------------------------------------------
 What:
 - The existing hash join and K2 parallelized the same way as Phase 1.
@@ -423,7 +423,7 @@ Threads: 1, 8 and 24. Repeats: 3, medians and spread.
 Shows it is correct:
 - The same digest-equality tests as Phase 1, against the oracle.
 
-Implementation record (2026-12-13). The paper sweep has not been run.
+Implementation record (2026-12-13). The paper sweep ran 2026-12-23/24 (record below).
 - Configure with TER_PHASE2=ON. ter_parallel_baselines links the existing
   driver, frozen K2, the scalar hash join, Abseil 20250127.1 and IPS2Ra
   ef3407632348f58a6ab75832a749cde99f3b9ad8 with oneTBB v2021.12.0.
@@ -592,6 +592,24 @@ Not code defects, recorded:
 Open: 16 (hardware bandwidth and SIMD bound) and the novelty survey are
 planned Phase 2b work, not started.
 
+Sweep record (2026-12-23/24; results/arwlf-parallel/phase2/, README there).
+Commit 72e9d98, clean at configure, one executable for all records. 45
+records (5 methods x 1, 8, 24 threads x 3 repeats, digest mode), all
+Completed and exact, main thread on CPU 13, AC on in every guard sample,
+under bench_guard.ps1 -SuspendHeavy. 14 h 46 min in total (plan: about
+16 h). The 64-cell sample has zero residue, so no witness pass ran. Median
+wall seconds at 1 / 8 / 24 threads:
+  ARWLF       53.6 / 7.5 / 4.8
+  IPS2Ra      2,560.6 / 401.6 / 177.4   (47.8x / 53.3x / 37.3x ARWLF)
+  Abseil      3,147.9 / 499.8 / 235.9   (58.7x / 66.3x / 49.6x)
+  K2          3,269.4 / 684.3 / 243.6   (61.0x / 90.8x / 51.2x)
+  Hash join   4,223.7 / 679.5 / 497.7   (78.8x / 90.1x / 104.6x)
+Speedup 1 -> 24 threads: ARWLF 11.26, IPS2Ra 14.43, Abseil 13.34, K2 13.42,
+hash join 8.49. ARWLF at 1 thread is 0.5 % from the Phase 3 1-thread
+full-root time scaled by 64/4096. Caveats: a sample, not the full root;
+spread up to 8.2 % (IPS2Ra, 8 threads); brief foreign load above 2 cores in
+4 % of guard samples (listed in the README); cooling state not recorded.
+
 
 PHASE 3 - Scaling study                                     STATUS: STRONG SCALING DONE
 -----------------------------------------------------------------------------
@@ -686,6 +704,9 @@ Update 2026-12-21: scope trimmed by author decision. Cut: Phase 3 weak
 scaling, the Phase 4 two-attempt baseline root, Phase 4b. Remaining: the
 Phase 2 sweep, Phase 2b (DuckDB sample plus one bandwidth/SIMD probe), Phase
 4a, Phase 5, Phase 6. The dual-socket run is a revision fallback only.
+Update 2026-12-24: the Phase 2 sweep is done (see its record). Remaining:
+Phase 2b (DuckDB pilot with --cells=8, then the sample run; the
+bandwidth/SIMD probe; the novelty survey), Phase 4a, Phase 5, Phase 6.
 Update 2026-12-13: Phase 2 source and bounded checks are in place. The
 64-cell paper run awaits separate approval. Phase 2b remains separate,
 including DuckDB, hardware ceilings and the survey. Before Phase 3:
