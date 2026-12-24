@@ -281,6 +281,11 @@ if(TER_PHASE2B)
         target_compile_options(${phase2b_target} PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>")
         target_compile_definitions(${phase2b_target} PRIVATE TER_PHASE2B_BUILD="$<CONFIG>")
     endforeach()
+    # Hardware bound: peak memory bandwidth and AVX2 integer throughput.
+    ter2_executable(ter_hw_roofline campaign/ter_hw_roofline_main.cpp)
+    target_link_libraries(ter_hw_roofline PRIVATE ter_duckdb_root)
+    target_compile_options(ter_hw_roofline PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>")
+    target_compile_definitions(ter_hw_roofline PRIVATE TER_PHASE2B_BUILD="$<CONFIG>")
     # Library tests (no snapshot): completeness rule, export hashes, and the
     # join SQL run by the installed DuckDB against a brute-force oracle.
     ter2_test(ter_duckdb_root_tests tests/ter_duckdb_root_tests.cpp)

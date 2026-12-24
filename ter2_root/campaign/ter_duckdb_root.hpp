@@ -40,6 +40,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -117,6 +118,8 @@ using Manifest = std::map<std::string, std::string>;
 // q/x/y(fam, id, p), giving (a, b, c) = (Q id, X id, Y id), every match once.
 // Throws std::invalid_argument unless W + H <= 63.
 [[nodiscard]] std::string join_sql(std::uint32_t w_bits, std::uint32_t h_bits);
+// The exact timed statement, including its terminator, for EXPLAIN and campaign identity.
+[[nodiscard]] std::string query_sql(std::uint32_t w_bits, std::uint32_t h_bits);
 // CREATE TABLE statements reading the four CSV files of `dir`.
 [[nodiscard]] std::string load_sql(const std::filesystem::path& dir);
 // A single-quoted SQL string literal of the absolute, '/'-separated path.
@@ -148,6 +151,10 @@ struct Launch {
                             const std::filesystem::path& input, const std::filesystem::path& log,
                             std::uintptr_t mask, std::size_t cap_bytes);
 #endif
+
+// Same Fisher-Yates stream for the runner, resume and the checker.
+[[nodiscard]] std::vector<std::uint32_t> repeat_order(std::vector<std::uint32_t> threads, std::mt19937_64& rng,
+                                                     bool shuffle);
 
 // Run identity of one runner row, for the checker's completeness test.
 struct RunKey {

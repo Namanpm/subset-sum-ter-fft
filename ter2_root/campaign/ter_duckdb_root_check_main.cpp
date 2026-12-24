@@ -26,6 +26,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <set>
 
 namespace {
 namespace d = ter::duckdb_root;
@@ -197,6 +198,7 @@ std::uint64_t stream_triples(const std::string& path, const ter::translated_tag:
     chunk.push_back({static_cast<ter::EntryId>(v[0]), static_cast<ter::EntryId>(v[1]), static_cast<ter::EntryId>(v[2])});
     if (chunk.size() == kChunk) { drain(); }
   }
+  if (in.bad()) { throw std::runtime_error("cannot read triples " + path); }
   drain();
   return count;
 }
@@ -217,6 +219,60 @@ int check(const Args& a) {
     throw std::invalid_argument("export does not match this snapshot and selection");
   }
   check_export(a.export_dir, *w);
+
+  // The campaign: one runner campaign over this export, complete.
+  std::ifstream runs(a.runs, std::ios::binary);
+  if (!runs) { throw std::invalid_argument("cannot open --runs"); }
+  std::vector<std::string> lines;
+  for (std::string line; std::getline(runs, line);) {
+    if (!line.empty() && line.back() == '\r') { line.pop_back(); }
+    if (runs.eof() || line.empty() || line.front() != '{' || line.back() != '}') {
+      throw std::invalid_argument("incomplete JSONL row");
+    }
+    lines.push_back(line);
+  }
+  if (runs.bad()) { throw std::runtime_error("cannot read --runs"); }
+  if (lines.empty()) { throw std::invalid_argument("--runs holds no rows"); }
+  const auto get = [](const std::string& line, const char* key) {
+    const auto v = d::field(line, key);
+    if (!v) { throw std::invalid_argument(std::string("runner row lacks ") + key); }
+    return *v;
+  };
+  const auto threads = d::parse_ids(get(lines.front(), "thread_set"));
+  const auto repeats = d::number<std::uint32_t>(get(lines.front(), "repeats_planned"));
+  const auto seed = get(lines.front(), "order_seed");
+  const bool shuffle = seed != "-1";
+  std::mt19937_64 rng(shuffle ? d::number<std::uint64_t>(seed) : 0U);
+  const auto sql_sha = d::sha256_bytes(d::query_sql(w->keys.residual_bits, w->keys.hi_bits));
+  std::set<fs::path> paths;
+  std::vector<d::RunKey> keys;
+  for (const auto& line : lines) {
+    for (const char* key : {"run_id", "thread_set", "repeats_planned", "executable_sha256", "duckdb_version",
+                            "duckdb_path", "memory_limit_mib", "process_commit_cap_mib", "duckdb_memory_limit_mib",
+                            "order_seed", "spill", "timing_scope"}) {
+      if (get(line, key) != get(lines.front(), key)) { throw std::invalid_argument(std::string("rows differ in ") + key); }
+    }
+    if (get(line, "dataset_sha256") != dataset) { throw std::invalid_argument("a row ran another export"); }
+    if (get(line, "sql_sha256") != sql_sha) { throw std::invalid_argument("unexpected SQL identity"); }
+    if (get(line, "order") != (shuffle ? "shuffled" : "given")) { throw std::invalid_argument("bad order seed"); }
+    if (get(line, "status") == "Completed") {
+      const auto path = get(line, "triples_path");
+      if (!paths.insert(fs::canonical(path)).second) { throw std::invalid_argument("reused triples path"); }
+      if (get(line, "triples_sha256") != d::sha256_file(path)) { throw std::invalid_argument("triples hash mismatch"); }
+    }
+    keys.push_back({d::number<std::uint32_t>(get(line, "repeat")), d::number<std::uint32_t>(get(line, "threads"))});
+  }
+  d::require_complete(keys, threads, repeats);
+  std::size_t i = 0;
+  for (std::uint32_t rep = 0; rep < repeats; ++rep) {
+    const auto order = d::repeat_order(threads, rng, shuffle);
+    for (std::size_t pos = 0; pos < order.size(); ++pos, ++i) {
+      if (keys[i].repeat != rep || keys[i].threads != order[pos] || get(lines[i], "position") != std::to_string(pos)) {
+        throw std::invalid_argument("unexpected campaign order");
+      }
+    }
+  }
+
   const auto& data = *w->work->data;
   rg::RootSink proto;
   proto.data = &data;
@@ -240,37 +296,14 @@ int check(const Args& a) {
     throw std::runtime_error("frozen reference does not contain the planted triple exactly once");
   }
 
-  // The campaign: one runner campaign over this export, complete.
-  std::ifstream runs(a.runs, std::ios::binary);
-  if (!runs) { throw std::invalid_argument("cannot open --runs"); }
-  std::vector<std::string> lines;
-  for (std::string line; std::getline(runs, line);) {
-    if (!line.empty()) { lines.push_back(line); }
-  }
-  if (lines.empty()) { throw std::invalid_argument("--runs holds no rows"); }
-  const auto get = [](const std::string& line, const char* key) {
-    const auto v = d::field(line, key);
-    if (!v) { throw std::invalid_argument(std::string("runner row lacks ") + key); }
-    return *v;
-  };
-  std::vector<d::RunKey> keys;
-  for (const auto& line : lines) {
-    for (const char* key : {"run_id", "thread_set", "repeats_planned", "executable_sha256", "duckdb_version"}) {
-      if (get(line, key) != get(lines.front(), key)) { throw std::invalid_argument(std::string("rows differ in ") + key); }
-    }
-    if (get(line, "dataset_sha256") != dataset) { throw std::invalid_argument("a row ran another export"); }
-    keys.push_back({d::number<std::uint32_t>(get(line, "repeat")), d::number<std::uint32_t>(get(line, "threads"))});
-  }
-  d::require_complete(keys, d::parse_ids(get(lines.front(), "thread_set")),
-                      d::number<std::uint32_t>(get(lines.front(), "repeats_planned")));
-
   std::string rows;
   std::size_t failed = 0U;
   for (const auto& line : lines) {
     d::Json row;
     row.str("run_id", get(line, "run_id")).raw("repeat", get(line, "repeat")).raw("threads", get(line, "threads"))
         .str("snapshot_sha256", w->sha256).str("dataset_sha256", dataset).str("reference", "frozen_arwlf")
-        .flag("k2_crosscheck", true).flag("planted", plant).str("checker_git_commit", TER_CONFIGURE_TIME_COMMIT)
+        .str("sql_sha256", sql_sha).flag("k2_crosscheck", true).flag("planted", plant)
+        .str("checker_git_commit", TER_CONFIGURE_TIME_COMMIT)
         .str("checker_executable_sha256", d::executable_sha256()).str("utc", d::utc_now());
     const std::string tag = "run " + get(line, "run_id") + " repeat " + get(line, "repeat") + " T=" + get(line, "threads");
     std::vector<std::string> problems;
@@ -304,7 +337,7 @@ int check(const Args& a) {
       }
       const double join_ms = d::number<double>(get(line, "wall_ms"));
       const double replay_ms = static_cast<double>(emit_ns) / 1e6;
-      row.str("triples_path", path).str("triples_sha256", d::sha256_file(path)).u64("triples", count)
+      row.str("triples_path", path).str("triples_sha256", get(line, "triples_sha256")).u64("triples", count)
           .u64("witnesses_checked", witnesses_checked).num("join_ms", join_ms, 3)
           .num("authority_replay_ms", replay_ms, 3).num("join_plus_serial_authority_ms", join_ms + replay_ms, 3)
           .raw("digest", d::digest_json(sink.digest));

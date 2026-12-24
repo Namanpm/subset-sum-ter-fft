@@ -192,6 +192,7 @@ Manifest read_manifest(const std::string& dir) {
       throw std::invalid_argument("malformed manifest line '" + line + "'");
     }
   }
+  if (in.bad()) { throw std::runtime_error("manifest read failed"); }
   if (need(manifest, "format") != kFormat) { throw std::invalid_argument("unknown export format"); }
   return manifest;
 }
@@ -362,14 +363,23 @@ std::string verify_export(const std::string& dir, const Manifest& manifest) {
 }
 
 std::string join_sql(const std::uint32_t w_bits, const std::uint32_t h_bits) {
-  if (w_bits + h_bits > 63U) { throw std::invalid_argument("W + H must not exceed 63"); }
-  // The modulus is cast to UBIGINT so the whole key expression stays in UBIGINT.
-  const std::string modulus = std::to_string(std::uint64_t{1} << (w_bits + h_bits)) + "::UBIGINT";
-  return "SELECT q.id AS a, x.id AS b, y.id AS c\n"
-         "FROM cells c\n"
-         "JOIN q ON q.fam = c.s\n"
-         "JOIN x ON x.fam = c.t\n"
-         "JOIN y ON y.fam = c.u AND y.p = (q.p + x.p + c.kappa) % " + modulus;
+  if (w_bits > 63U || h_bits > 63U - w_bits) { throw std::invalid_argument("W + H must not exceed 63"); }
+  const auto mask = (std::uint64_t{1} << (w_bits + h_bits)) - 1U;
+  // Project the complete probe key before joining Y. Flattening this join lets DuckDB
+  // join Y by family alone and evaluate the packed equality on every candidate triple.
+  return "SELECT pairs.a, pairs.b, y.id AS c\n"
+         "FROM (\n"
+         "  SELECT q.id AS a, x.id AS b, c.u,\n"
+         "         (q.p + x.p + c.kappa) & " + std::to_string(mask) + "::UBIGINT AS target_p\n"
+         "  FROM cells c\n"
+         "  JOIN q ON q.fam = c.s\n"
+         "  JOIN x ON x.fam = c.t\n"
+         ") pairs\n"
+         "JOIN y ON y.fam = pairs.u AND y.p = pairs.target_p";
+}
+
+std::string query_sql(const std::uint32_t w_bits, const std::uint32_t h_bits) {
+  return "CREATE TABLE out AS\n" + join_sql(w_bits, h_bits) + ";";
 }
 
 std::string sql_path(const std::filesystem::path& path) {
@@ -389,6 +399,13 @@ std::string load_sql(const std::filesystem::path& dir) {
          "CREATE TABLE q AS SELECT * FROM read_csv(" + sql_path(dir / "q.csv") + list +
          "CREATE TABLE x AS SELECT * FROM read_csv(" + sql_path(dir / "x.csv") + list +
          "CREATE TABLE y AS SELECT * FROM read_csv(" + sql_path(dir / "y.csv") + list;
+}
+
+std::vector<std::uint32_t> repeat_order(std::vector<std::uint32_t> threads, std::mt19937_64& rng, const bool shuffle) {
+  if (shuffle) {
+    for (auto i = threads.size(); i > 1U; --i) { std::swap(threads[i - 1U], threads[rng() % i]); }
+  }
+  return threads;
 }
 
 void require_complete(std::vector<RunKey> rows, const std::vector<std::uint32_t>& thread_set,

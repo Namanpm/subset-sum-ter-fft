@@ -40,9 +40,8 @@
 //
 // --resume continues an interrupted campaign: the existing rows must come from
 // this binary, export, DuckDB build and settings, all Completed and in run
-// order; the remaining runs follow in the same shuffled order.  The work files
-// of a resumed session carry the suffix _s<first run index>, so an interrupted
-// run's leftovers are never overwritten.
+// order; the remaining runs follow in the same shuffled order. Each resume
+// gets a fresh directory, even if a previous retry completed no new rows.
 #include "ter_duckdb_root.hpp"
 #include "ter_bench_host.hpp"
 
@@ -52,6 +51,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <numeric>
 #include <random>
 #include <string_view>
@@ -105,8 +105,8 @@ Args parse(const int argc, char** const argv) {
       a.run.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-.") != std::string::npos) {
     throw std::invalid_argument("expected export dir, output, run ID and positive limits");
   }
-  if (fs::exists(a.out) != a.resume || fs::exists(a.out + ".work") != a.resume) {
-    throw std::invalid_argument(a.resume ? "--resume needs the existing output and <out>.work"
+  if (a.resume ? !fs::is_directory(a.out + ".work") : fs::exists(a.out) || fs::exists(a.out + ".work")) {
+    throw std::invalid_argument(a.resume ? "--resume needs the existing <out>.work"
                                          : "output or <out>.work exists; pass --resume to continue it");
   }
   return a;
@@ -115,20 +115,24 @@ Args parse(const int argc, char** const argv) {
 #if defined(_WIN32)
 class Output {
  public:
-  Output() = default;
+  explicit Output(const Args& a) {
+    if (!a.resume) { return; }
+    // Claim the only writer before reading the prefix. An interruption before
+    // row zero can leave just the work directory, so allow an empty prefix.
+    h_ = CreateFileA(a.out.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS,
+                     FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h_ == INVALID_HANDLE_VALUE) { throw std::runtime_error("cannot open JSONL for resume"); }
+  }
   Output(const Output&) = delete;
   Output& operator=(const Output&) = delete;
   ~Output() {
     if (h_ != INVALID_HANDLE_VALUE) { CloseHandle(h_); }
   }
-  // Exclusive creation for a new campaign, appending for --resume; the file is
-  // opened on the first row, so a campaign that fails before any run writes none.
-  void append(const std::string& path, const bool resume, const std::string& line) {
+  // New campaigns create the file exclusively on the first row.
+  void append(const std::string& path, const std::string& line) {
     if (h_ == INVALID_HANDLE_VALUE) {
-      h_ = resume ? CreateFileA(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                                FILE_ATTRIBUTE_NORMAL, nullptr)
-                  : CreateFileA(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW,
-                                FILE_ATTRIBUTE_NORMAL, nullptr);
+      h_ = CreateFileA(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW,
+                       FILE_ATTRIBUTE_NORMAL, nullptr);
       if (h_ == INVALID_HANDLE_VALUE) { throw std::runtime_error("cannot open JSONL"); }
     }
     const std::string text = line + "\n";
@@ -146,8 +150,12 @@ class Output {
 #endif
 
 std::string script(const fs::path& dir, const fs::path& triples, const std::uint32_t threads,
-                   const std::uint32_t duckdb_mib, const std::uint32_t w_bits, const std::uint32_t h_bits) {
-  const std::string join = d::join_sql(w_bits, h_bits);
+                   const std::uint32_t duckdb_mib, const std::array<std::uint64_t, 4>& rows, const std::string& query) {
+  std::string checks;
+  for (std::size_t i = 0; i < rows.size(); ++i) {
+    checks += "SELECT CASE WHEN count(*) = " + std::to_string(rows[i]) + " THEN count(*) ELSE error('" +
+              d::kTables[i] + " row count mismatch') END FROM " + d::kTables[i] + ";\n";
+  }
   return ".bail on\n.headers off\n.mode list\n"
          "SET threads = " + std::to_string(threads) + ";\n"
          "SET memory_limit = '" + std::to_string(duckdb_mib) + "MiB';\n"
@@ -155,17 +163,22 @@ std::string script(const fs::path& dir, const fs::path& triples, const std::uint
          "SET preserve_insertion_order = false;\n"
          "SET enable_progress_bar = false;\n"
          ".timer on\n.print @load\n" + d::load_sql(dir) +
-         ".print @query\nCREATE TABLE out AS\n" + join + ";\n"
+         ".timer off\n.print @inputs\n" + checks +
+         ".print @settings\n"
+         "SELECT current_setting('threads'), current_setting('memory_limit'), "
+         "current_setting('temp_directory'), current_setting('preserve_insertion_order');\n"
+         "SELECT CASE WHEN current_setting('threads') = " + std::to_string(threads) +
+         " AND current_setting('temp_directory') = '' AND NOT current_setting('preserve_insertion_order')"
+         " THEN true ELSE error('unexpected DuckDB settings') END;\n"
+         ".print @plan\nEXPLAIN (FORMAT JSON) " + query + "\n"
+         ".print @query\n.timer on\n" + query + "\n"
          ".print @export\nCOPY out TO " + d::sql_path(triples) + " (FORMAT csv, HEADER false);\n"
-         ".timer off\n.print @count\n"
-         "SELECT (SELECT count(*) FROM cells), (SELECT count(*) FROM q), (SELECT count(*) FROM x), "
-         "(SELECT count(*) FROM y), (SELECT count(*) FROM out);\n"
-         ".print @plan\nEXPLAIN\n" + join + ";\n.print @end\n";
+         ".timer off\n.print @count\nSELECT count(*) FROM out;\n.print @end\n";
 }
 
 struct Times {
   double load_ms = 0.0, query_ms = 0.0, export_ms = 0.0;
-  std::array<std::uint64_t, 5> counts{};  // cells, q, x, y, out
+  std::uint64_t triples = 0;
 };
 
 // Reads DuckDB's .timer lines per marked section; any surprise is an error.
@@ -173,7 +186,7 @@ Times parse_log(const fs::path& log) {
   std::ifstream in(log, std::ios::binary);
   std::string section, line;
   std::array<std::vector<double>, 3> real;  // @load, @query, @export
-  std::optional<std::array<std::uint64_t, 5>> counts;
+  std::optional<std::uint64_t> triples;
   bool ended = false;
   const std::string timer = "Run Time (s): real ";
   while (std::getline(in, line)) {
@@ -191,49 +204,50 @@ Times parse_log(const fs::path& log) {
       const std::size_t slot = section == "@load" ? 0U : section == "@query" ? 1U : section == "@export" ? 2U : 3U;
       if (slot == 3U) { throw std::runtime_error("timer line outside a timed section"); }
       real[slot].push_back(seconds * 1000.0);
-    } else if (section == "@count" && !counts) {
-      std::array<std::uint64_t, 5> c{};
-      std::size_t begin = 0U;
-      for (std::size_t i = 0U; i < c.size(); ++i) {
-        const auto bar = i + 1U < c.size() ? line.find('|', begin) : line.size();
-        if (bar == std::string::npos) { throw std::runtime_error("unreadable count line: " + line); }
-        c[i] = d::number<std::uint64_t>(line.substr(begin, bar - begin));
-        begin = bar + 1U;
-      }
-      counts = c;
+    } else if (section == "@count" && !triples) {
+      triples = d::number<std::uint64_t>(line);
     }
   }
-  if (!ended || !counts || real[0].size() != 4U || real[1].size() != 1U || real[2].size() != 1U) {
+  if (in.bad() || !ended || !triples || real[0].size() != 4U || real[1].size() != 1U || real[2].size() != 1U) {
     throw std::runtime_error("DuckDB log lacks the expected timer lines or counts");
   }
-  return {std::accumulate(real[0].begin(), real[0].end(), 0.0), real[1][0], real[2][0], *counts};
+  return {std::accumulate(real[0].begin(), real[0].end(), 0.0), real[1][0], real[2][0], *triples};
 }
 
 // --resume: the number of runs already recorded.  Every row must carry the
 // identity fields, be Completed, and follow the run order (repeat, position).
-std::uint64_t completed_runs(const Args& a, const std::size_t per_repeat,
+std::uint64_t completed_runs(const Args& a,
                              const std::vector<std::pair<std::string, std::string>>& identity) {
   std::ifstream in(a.out, std::ios::binary);
   if (!in) { throw std::invalid_argument("cannot read output to resume"); }
-  const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-  if (!text.empty() && text.back() != '\n') { throw std::invalid_argument("output ends mid-row; refusing to resume"); }
+  const auto per_repeat = a.threads.size();
+  std::mt19937_64 rng(a.shuffle.value_or(0U));
+  std::vector<std::uint32_t> order;
   std::uint64_t runs = 0U;
-  for (std::size_t begin = 0U; begin < text.size();) {
-    const auto end = text.find('\n', begin);
-    const std::string line = text.substr(begin, end - begin);
-    begin = end + 1U;
+  for (std::string line; std::getline(in, line);) {
+    if (!line.empty() && line.back() == '\r') { line.pop_back(); }
+    if (in.eof() || line.empty() || line.front() != '{' || line.back() != '}') {
+      throw std::invalid_argument("incomplete JSONL row; refusing to resume");
+    }
+    if (runs % per_repeat == 0U) { order = d::repeat_order(a.threads, rng, a.shuffle.has_value()); }
     for (const auto& [key, value] : identity) {
       if (d::field(line, key) != value) { throw std::invalid_argument("row " + std::to_string(runs) + " differs in " + key); }
     }
     if (d::field(line, "status") != "Completed") {
       throw std::invalid_argument("row " + std::to_string(runs) + " did not complete; start a new campaign");
     }
-    if (d::field(line, "repeat") != std::to_string(runs / per_repeat) ||
+    const auto path = d::field(line, "triples_path");
+    if (!path || d::field(line, "triples_sha256") != d::sha256_file(*path)) {
+      throw std::invalid_argument("invalid triples on resume");
+    }
+    if (d::field(line, "threads") != std::to_string(order[runs % per_repeat]) ||
+        d::field(line, "repeat") != std::to_string(runs / per_repeat) ||
         d::field(line, "position") != std::to_string(runs % per_repeat)) {
       throw std::invalid_argument("row " + std::to_string(runs) + " out of run order");
     }
     ++runs;
   }
+  if (in.bad()) { throw std::runtime_error("cannot read output to resume"); }
   if (runs >= per_repeat * a.repeats) { throw std::invalid_argument("all runs already complete"); }
   return runs;
 }
@@ -257,7 +271,7 @@ int campaign(const Args& a) {
     return 5;
   }
   const auto classes = ap::cpu_classes();
-  std::vector<std::pair<std::uint32_t, std::uintptr_t>> configs;
+  std::map<std::uint32_t, std::uintptr_t> masks;
   for (const std::uint32_t n : a.threads) {
     std::vector<int> cpus;
     try {
@@ -271,10 +285,10 @@ int campaign(const Args& a) {
       if (cpu < 0 || cpu >= 64) { throw std::runtime_error("CPU outside group 0"); }
       mask |= std::uintptr_t{1} << static_cast<unsigned>(cpu);
     }
-    configs.emplace_back(n, mask);
+    masks.emplace(n, mask);
   }
   const fs::path dir = fs::absolute(a.export_dir);
-  const fs::path work = fs::absolute(a.out + ".work");
+  fs::path work = fs::absolute(a.out + ".work");
   const fs::path duckdb = d::find_duckdb(a.duckdb);
   const std::size_t cap_bytes = std::size_t{a.memory_mib} << 20U;
   const auto duckdb_mib = static_cast<std::uint32_t>(std::uint64_t{a.memory_mib} * 4U / 5U);
@@ -282,15 +296,22 @@ int campaign(const Args& a) {
   for (const auto n : a.threads) { thread_set += (thread_set.empty() ? "" : ",") + std::to_string(n); }
   const std::string exe_sha = d::executable_sha256();
 
-  // A resumed session starts at the next run index; its files carry that index.
-  std::uint64_t first = 0U;
+  const std::string query = d::query_sql(w_bits, h_bits);
+  const std::string sql_sha = d::sha256_bytes(query);
+  Output out(a);
   if (a.resume) {
-    std::ifstream in(a.out, std::ios::binary);
-    first = static_cast<std::uint64_t>(std::count(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>(), '\n'));
+    // Exclusive creation avoids collisions with interrupted runs and failed resume attempts.
+    for (std::uint64_t i = 1U;; ++i) {
+      const auto attempt = work / ("resume_" + std::to_string(i));
+      if (fs::create_directory(attempt)) {
+        work = attempt;
+        break;
+      }
+    }
+  } else if (!fs::create_directories(work)) {
+    throw std::invalid_argument("work directory already exists");
   }
-  const std::string session = first == 0U ? "" : "_s" + std::to_string(first);
-  fs::create_directories(work);
-  const fs::path version_log = work / ("duckdb_version" + session + ".txt");
+  const fs::path version_log = work / "duckdb_version.txt";
   const d::Launch version_run = d::launch(duckdb, L" --version", {}, version_log, 0U, cap_bytes);
   std::string version;
   {
@@ -299,14 +320,15 @@ int campaign(const Args& a) {
     if (!version.empty() && version.back() == '\r') { version.pop_back(); }
   }
   if (version_run.exit_code != 0U || version.empty()) { throw std::runtime_error("duckdb --version failed"); }
-  if (a.resume && completed_runs(a, configs.size(), {
-          {"run_id", a.run}, {"dataset_sha256", dataset}, {"executable_sha256", exe_sha},
+  const std::uint64_t first = a.resume ? completed_runs(a, {
+          {"sql_sha256", sql_sha}, {"run_id", a.run}, {"dataset_sha256", dataset}, {"executable_sha256", exe_sha},
+          {"order", a.shuffle ? "shuffled" : "given"}, {"spill", "disabled"}, {"timing_scope", "join_only"},
+          {"memory_limit_mib", std::to_string(a.memory_mib)},
+          {"process_commit_cap_mib", std::to_string(a.memory_mib)}, {"duckdb_memory_limit_mib", std::to_string(duckdb_mib)},
           {"duckdb_path", duckdb.generic_string()}, {"duckdb_version", version},
           {"order_seed", a.shuffle ? std::to_string(*a.shuffle) : "-1"},
-          {"memory_limit_mib", std::to_string(a.memory_mib)}, {"thread_set", thread_set},
-          {"repeats_planned", std::to_string(a.repeats)}}) != first) {
-    throw std::invalid_argument("output changed while resuming");
-  }
+          {"thread_set", thread_set},
+          {"repeats_planned", std::to_string(a.repeats)}}) : 0U;
 
   const std::string selection = "[" + d::need(m, "cells") + "]";
   d::Json base;
@@ -330,26 +352,22 @@ int campaign(const Args& a) {
       .str("spill", "disabled").str("order", a.shuffle ? "shuffled" : "given")
       .raw("order_seed", a.shuffle ? std::to_string(*a.shuffle) : "-1")
       .str("thread_set", thread_set).u64("repeats_planned", a.repeats).u64("session_first_run", first)
-      .str("timing_scope", "join_only");
+      .str("timing_scope", "join_only").str("sql_sha256", sql_sha);
 
-  Output out;
   std::mt19937_64 rng(a.shuffle.value_or(0U));
-  std::vector<std::size_t> order(configs.size());
   for (std::uint32_t rep = 0U; rep < a.repeats; ++rep) {
-    std::iota(order.begin(), order.end(), std::size_t{0});
-    if (a.shuffle) {
-      for (auto i = order.size(); i > 1U; --i) { std::swap(order[i - 1U], order[rng() % i]); }
-    }
+    const auto order = d::repeat_order(a.threads, rng, a.shuffle.has_value());
     for (std::size_t pos = 0U; pos < order.size(); ++pos) {
       if (std::uint64_t{rep} * order.size() + pos < first) { continue; }  // recorded by an earlier session
-      const auto [n, mask] = configs[order[pos]];
-      const std::string tag = "r" + std::to_string(rep) + "_t" + std::to_string(n) + session;
+      const auto n = order[pos];
+      const auto mask = masks.at(n);
+      const std::string tag = "r" + std::to_string(rep) + "_t" + std::to_string(n);
       const fs::path sql = work / ("run_" + tag + ".sql");
       const fs::path log = work / ("run_" + tag + ".log");
       const fs::path triples = work / ("triples_" + tag + ".csv");
       {
         std::ofstream s(sql, std::ios::binary | std::ios::trunc);
-        s << script(dir, triples, n, duckdb_mib, w_bits, h_bits);
+        s << script(dir, triples, n, duckdb_mib, rows, query);
         s.close();
         if (!s) { throw std::runtime_error("cannot write " + sql.string()); }
       }
@@ -375,25 +393,23 @@ int campaign(const Args& a) {
         row.str("status", status).raw("exact", "false").str("check", "not_applicable")
             .u64("exit_code", run.exit_code).num("process_ms", run.process_ms, 3)
             .num("process_peak_commit_mib", run.peak_commit_mib, 3);
-        out.append(a.out, a.resume, row.done());
+        out.append(a.out, row.done());
         std::cerr << status << (run.ac_steady ? "" : " (AC lost)") << " (" << tag << "), see "
                   << log.generic_string() << '\n';
         return 4;
       }
       const Times t = parse_log(log);
-      for (std::size_t i = 0U; i < rows.size(); ++i) {
-        if (t.counts[i] != rows[i]) { throw std::runtime_error("DuckDB loaded a row count unlike the manifest"); }
-      }
       row.str("status", "Completed").raw("exact", "null").str("check", "pending")
           .num("wall_ms", t.query_ms, 3).num("load_ms", t.load_ms, 3).num("export_ms", t.export_ms, 3)
           .num("process_ms", run.process_ms, 3).num("process_cpu_ms", run.cpu_ms, 3)
           .num("process_cpu_utilization", run.process_ms > 0.0 ? run.cpu_ms / run.process_ms : 0.0, 3)
           .num("peak_ws_sampled_mib", run.peak_sampled_mib, 3).u64("ws_sample_ms", 10U)
           .num("process_peak_ws_mib", run.peak_mib, 3).num("process_peak_commit_mib", run.peak_commit_mib, 3)
-          .u64("triples", t.counts[4]).str("triples_path", triples.generic_string());
-      out.append(a.out, a.resume, row.done());
+          .u64("triples", t.triples).str("triples_path", triples.generic_string())
+          .str("triples_sha256", d::sha256_file(triples.string()));
+      out.append(a.out, row.done());
       std::cout << "duckdb T=" << n << " repeat " << rep << ": query " << t.query_ms << " ms, load " << t.load_ms
-                << " ms, triples " << t.counts[4] << ", CPU/wall " << (run.process_ms > 0.0 ? run.cpu_ms / run.process_ms : 0.0)
+                << " ms, triples " << t.triples << ", CPU/wall " << (run.process_ms > 0.0 ? run.cpu_ms / run.process_ms : 0.0)
                 << ", peak " << run.peak_mib << " MiB\n";
     }
   }
