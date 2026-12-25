@@ -1,0 +1,133 @@
+@load
+Run Time (s): real 0.005 user 0.000000 sys 0.000000
+Run Time (s): real 0.034 user 0.046875 sys 0.000000
+Run Time (s): real 0.041 user 0.093750 sys 0.031250
+Run Time (s): real 0.041 user 0.062500 sys 0.031250
+@inputs
+8
+455840
+861929
+861925
+@settings
+24|12.7 GiB||false
+true
+@plan
+[
+    {
+        "name": "CREATE_TABLE_AS",
+        "children": [
+            {
+                "name": "HASH_JOIN",
+                "children": [
+                    {
+                        "name": "PROJECTION",
+                        "children": [
+                            {
+                                "name": "HASH_JOIN",
+                                "children": [
+                                    {
+                                        "name": "SEQ_SCAN",
+                                        "children": [],
+                                        "extra_info": {
+                                            "Table": "memory.main.x",
+                                            "Type": "Sequential Scan",
+                                            "Projections": [
+                                                "fam",
+                                                "id",
+                                                "p"
+                                            ],
+                                            "Estimated Cardinality": "861929"
+                                        }
+                                    },
+                                    {
+                                        "name": "HASH_JOIN",
+                                        "children": [
+                                            {
+                                                "name": "SEQ_SCAN",
+                                                "children": [],
+                                                "extra_info": {
+                                                    "Table": "memory.main.q",
+                                                    "Type": "Sequential Scan",
+                                                    "Projections": [
+                                                        "fam",
+                                                        "id",
+                                                        "p"
+                                                    ],
+                                                    "Estimated Cardinality": "455840"
+                                                }
+                                            },
+                                            {
+                                                "name": "SEQ_SCAN",
+                                                "children": [],
+                                                "extra_info": {
+                                                    "Table": "memory.main.cells",
+                                                    "Type": "Sequential Scan",
+                                                    "Projections": [
+                                                        "s",
+                                                        "t",
+                                                        "u",
+                                                        "kappa"
+                                                    ],
+                                                    "Estimated Cardinality": "8"
+                                                }
+                                            }
+                                        ],
+                                        "extra_info": {
+                                            "Join Type": "INNER",
+                                            "Conditions": "fam = s",
+                                            "Estimated Cardinality": "520960"
+                                        }
+                                    }
+                                ],
+                                "extra_info": {
+                                    "Join Type": "INNER",
+                                    "Conditions": "fam = t",
+                                    "Estimated Cardinality": "49892281315"
+                                }
+                            }
+                        ],
+                        "extra_info": {
+                            "Projections": [
+                                "a",
+                                "b",
+                                "u",
+                                "target_p"
+                            ],
+                            "Estimated Cardinality": "49892281315"
+                        }
+                    },
+                    {
+                        "name": "SEQ_SCAN",
+                        "children": [],
+                        "extra_info": {
+                            "Table": "memory.main.y",
+                            "Type": "Sequential Scan",
+                            "Projections": [
+                                "fam",
+                                "p",
+                                "id"
+                            ],
+                            "Estimated Cardinality": "861925"
+                        }
+                    }
+                ],
+                "extra_info": {
+                    "Join Type": "INNER",
+                    "Conditions": [
+                        "u = fam",
+                        "target_p = p"
+                    ],
+                    "Estimated Cardinality": "49892281315"
+                }
+            }
+        ],
+        "extra_info": {}
+    }
+]
+@query
+Run Time (s): real 101.297 user 692.906250 sys 2.140625
+@export
+Run Time (s): real 0.002 user 0.000000 sys 0.000000
+@count
+0
+@end

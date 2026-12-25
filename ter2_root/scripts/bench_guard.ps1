@@ -50,8 +50,9 @@ $lock = Join-Path $root "bench.lock"
 $log = if ($LogPath) { $LogPath } else { Join-Path $root "results/arwlf/bench_guard.csv" }
 $coreLog = Join-Path (Split-Path $log) ([IO.Path]::GetFileNameWithoutExtension($log) + "_cores.csv")
 # duckdb: the child of ter_duckdb_root_bench (Phase 2b).  As a foreign process it
-# would lose CPU 13 from its 8- and 24-processor affinity.
-$benchPattern = '^ter_arwlf_(campaign|whole_root)$|^ter_.*_bench$|^duckdb$'
+# would lose CPU 13 from its 8- and 24-processor affinity.  ter_hw_roofline: the
+# Phase 2b hardware bound, which pins workers to every processor including 13.
+$benchPattern = '^ter_arwlf_(campaign|whole_root)$|^ter_.*_bench$|^ter_hw_roofline$|^duckdb$'
 $heavyPattern = '^(cl|link|lld-link|clang|clang-cl|clang\+\+|MSBuild|cmake|ctest|ninja|devenv|vctip|mspdbsrv)$|^ter_'
 
 Add-Type -Namespace TerGuard -Name Native -MemberDefinition @'

@@ -1,0 +1,1 @@
+Stopped by the author at 2026-12-24T14:21:53Z. Repeat 0, 1 thread (CPU 13), DuckDB v2.0.1 (Cyanoptera) 8d78114e90: query entered 13:09:37Z, unfinished after 72 min (4,180 s CPU at 14:19:25Z). No JSONL row was written.

@@ -1,0 +1,74 @@
+@rows cells q x y
+8|455840|861929|861925
+@old_plan pilot SQL of commit 72e9d98 (EXPLAIN only, nothing executed)
+╭─ Projection ───────────────────────────────────────────────────╮
+│ Projections: a, b, c                                           │
+│ ~50,069,106,864 rows                                           │
+╰────────────────────────────────┬───────────────────────────────╯
+╭─ Projection ───────────────────┴───────────────────────────────╮
+│ Projections: #1, #3, #6                                        │
+│ ~50,069,106,864 rows                                           │
+╰────────────────────────────────┬───────────────────────────────╯
+╭─ Filter ───────────────────────┴───────────────────────────────╮
+│ Expression:                                                    │
+│ (((p + p) + CAST(kappa AS UBIGINT)) % 9223372036854775808) = p │
+│ ~50,069,106,864 rows                                           │
+╰────────────────────────────────┬───────────────────────────────╯
+╭─ Hash Join ────────────────────┴───────────────────────────────╮
+│ Join Type: INNER                                               │
+│ Conditions: t = fam                                            │
+│ ~50,069,106,864 rows                                           │
+╰────────────────────────────────┬───────────────────────────────╯
+                                 ├─────────────────────────────────────────────────────────────────────────╮
+╭─ Hash Join ────────────────────┴───────────────────────────────╮                             ╭─ Seq Scan ┴───────────╮
+│ Join Type: INNER                                               │                             │ Table: memory.main.x  │
+│ Conditions: fam = u                                            │                             │ Type: Sequential Scan │
+│ ~49,892,049,777 rows                                           │                             │ Projections: fam, p,  │
+╰────────────────────────────────┬───────────────────────────────╯                             │              id       │
+                                 ├──────────────────────────────────────────────╮              │ ~861,929 rows         │
+╭─ Seq Scan ─────────────────────┴───────────────────────────────╮  ╭─ Hash Join ───────────╮  ╰───────────────────────╯
+│ Table: memory.main.y                                           │  │ Join Type: INNER      │
+│ Type: Sequential Scan                                          │  │ Conditions: fam = s   │
+│ Projections: fam, p, id                                        │  │ ~520,960 rows         │
+│ ~861,925 rows                                                  │  ╰───────────┬───────────╯
+╰────────────────────────────────────────────────────────────────╯              ├────────────────────────────╮
+                                                                    ╭─ Seq Scan ┴───────────╮  ╭─ Seq Scan ──┴────────────╮
+                                                                    │ Table: memory.main.q  │  │ Table: memory.main.cells │
+                                                                    │ Type: Sequential Scan │  │ Type: Sequential Scan    │
+                                                                    │ Projections: fam, p,  │  │ Projections: s, t, u,    │
+                                                                    │              id       │  │              kappa       │
+                                                                    │ ~455,840 rows         │  │ ~8 rows                  │
+                                                                    ╰───────────────────────╯  ╰──────────────────────────╯
+@new_plan uncommitted join_sql(58, 5) (EXPLAIN only, nothing executed)
+╭─ Hash Join ───────────────╮
+│ Join Type: INNER          │
+│ Conditions: u = fam,      │
+│             target_p = p  │
+│ ~49,892,281,315 rows      │
+╰─────────────┬─────────────╯
+              ├────────────────────────────╮
+╭─ Projection ┴─────────────╮  ╭─ Seq Scan ┴───────────╮
+│ Projections: a, b, u,     │  │ Table: memory.main.y  │
+│              target_p     │  │ Type: Sequential Scan │
+│ ~49,892,281,315 rows      │  │ Projections: fam, p,  │
+╰─────────────┬─────────────╯  │              id       │
+╭─ Hash Join ─┴─────────────╮  │ ~861,925 rows         │
+│ Join Type: INNER          │  ╰───────────────────────╯
+│ Conditions: fam = t       │
+│ ~49,892,281,315 rows      │
+╰─────────────┬─────────────╯
+              ├────────────────────────────╮
+╭─ Seq Scan ──┴─────────────╮  ╭─ Hash Join ───────────╮
+│ Table: memory.main.x      │  │ Join Type: INNER      │
+│ Type: Sequential Scan     │  │ Conditions: fam = s   │
+│ Projections: fam, id, p   │  │ ~520,960 rows         │
+│ ~861,929 rows             │  ╰───────────┬───────────╯
+╰───────────────────────────╯              ├────────────────────────────╮
+                               ╭─ Seq Scan ┴───────────╮  ╭─ Seq Scan ──┴────────────╮
+                               │ Table: memory.main.q  │  │ Table: memory.main.cells │
+                               │ Type: Sequential Scan │  │ Type: Sequential Scan    │
+                               │ Projections: fam, id, │  │ Projections: s, t, u,    │
+                               │              p        │  │              kappa       │
+                               │ ~455,840 rows         │  │ ~8 rows                  │
+                               ╰───────────────────────╯  ╰──────────────────────────╯
+@end

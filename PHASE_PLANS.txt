@@ -475,7 +475,7 @@ Implementation record (2026-12-13). The paper sweep ran 2026-12-23/24 (record be
   See ter2_root/tests/README.md for the checks and remaining limits.
 
 
-PHASE 2b - Outside evidence                       STATUS: IMPLEMENTED, NOT RUN
+PHASE 2b - Outside evidence           STATUS: PILOT + HARDWARE BOUND DONE
 -----------------------------------------------------------------------------
 What:
 - DuckDB: the root written as an exact SQL three-way join and run by DuckDB
@@ -531,7 +531,9 @@ not started.
   times the serial emit_triple calls: DuckDB's wall_ms is the join only,
   while native backends run those authority stages inside their timed calls.
 - bench_guard.ps1 counts duckdb.exe as a benchmark process; otherwise it
-  would remove CPU 13 from DuckDB's 8- and 24-processor affinity.
+  would remove CPU 13 from DuckDB's 8- and 24-processor affinity. Since
+  2026-12-25 it also counts ter_hw_roofline. Before that the roofline did
+  not match the pattern and would only have been logged.
 - --plant (ter_duckdb_export, with --smoke only; refused otherwise):
   plants one positive triple with the campaign's PlantedTargets (seed
   0xB1A57002) into the first selected cell with work (cell 71). The manifest
@@ -546,8 +548,9 @@ not started.
   triple at n=72 (H=0). These runs used export format v1 (HUGEINT SQL);
   the v2 code must be smoke-tested again before any n=108 run.
 
-Codex audit fixes (2026-12-23). Code only: not yet built or run. 22 findings
-were checked against the code. Fixed:
+Codex audit fixes (2026-12-23). These are in commit 72e9d98. The Phase 2
+sweep and the Phase 2b export ran on that commit; the Phase 2b runner and
+checker ran on f4cd8e6. 22 findings were checked against the code. Fixed:
 - IPS2Ra (findings 5, 14, 22): the pinned donor's parallelGetLevels returned
   "sorted" when every stripe was sorted, without comparing stripe
   boundaries, and its per-stripe flags were a racy std::vector<bool>.
@@ -589,8 +592,8 @@ Not code defects, recorded:
   fixed overhead. Neither it nor the plan's 2 to 3 h is measured. Run a
   bounded pilot (--cells=8, one repeat) before the 64-cell campaign.
 - 11: process CPU time is recorded; DuckDB's per-operator profile is not.
-Open: 16 (hardware bandwidth and SIMD bound) and the novelty survey are
-planned Phase 2b work, not started.
+Open: 16 (the hardware bandwidth and SIMD bound) was done on 2026-12-25;
+see the pilot record below. The novelty survey is not started.
 
 Sweep record (2026-12-23/24; results/arwlf-parallel/phase2/, README there).
 Commit 72e9d98, clean at configure, one executable for all records. 45
@@ -609,6 +612,53 @@ hash join 8.49. ARWLF at 1 thread is 0.5 % from the Phase 3 1-thread
 full-root time scaled by 64/4096. Caveats: a sample, not the full root;
 spread up to 8.2 % (IPS2Ra, 8 threads); brief foreign load above 2 cores in
 4 % of guard samples (listed in the README); cooling state not recorded.
+
+Phase 2b pilot and hardware bound record (2026-12-24/25;
+results/arwlf-parallel/phase2b/, README there). Runner, checker and roofline
+at commit f4cd8e6, clean at configure. Both runs were made under
+bench_guard.ps1 -SuspendHeavy as Administrator, on AC in every guard sample.
+- Join fix (f4cd8e6). The 72e9d98 SQL let DuckDB join y on family alone and
+  test the key as a FILTER over every family-matched candidate triple
+  (EXPLAIN in pilot_cells8_explain/). The second pilot attempt was stopped
+  unfinished after about 2 h 44 min. The new SQL puts (u = fam, target_p = p)
+  into one hash-join condition, and every run log records that plan before
+  the timed query.
+- DuckDB pilot, --cells=8 (cells 71, 906, 1362, 1754, 2208, 3050, 3570, 3775;
+  49,112,801,188 logical pairs), 3 repeats x 1, 8, 24 threads (--repeats was
+  not given, so the default of 3 applied). Export at 72e9d98, dataset
+  b82f55ea...8083. 42 min in total.
+- Median join wall seconds: 637.8 (1 thread), 100.5 (8), 99.9 (24). Spread
+  is at most 1.9 %, load is under 0.25 s, and peak working set is at most
+  151 MiB. 24 threads gives no gain over 8: DuckDB kept about 6.9
+  processors busy in both cases (not investigated).
+- Checked 9 of 9 exact (ter_duckdb_root_check, exit 0). Frozen ARWLF has all
+  14 digest fields zero on these cells, K2 agrees, and DuckDB returned 0
+  triples in every run. The pilot therefore does not exercise the matching
+  of real triples; the n=72 planted CLI campaign does, and it passed at
+  f4cd8e6.
+- Per logical pair, DuckDB projected to 64 cells is about 95x (1 thread),
+  107x (8) and 168x (24) ARWLF's Phase 2 time. This is a projection from 8
+  cells, not a 64-cell measurement.
+- Roofline (ter_hw_roofline, 7 x 1 s windows, 3 x 512 MiB arrays, Phase 2/3
+  pin order). Median read bandwidth 24.6 / 82.0 / 91.2 GB/s at 1 / 8 / 24
+  threads; copy 20.8 / 42.1 / 44.1; add 23.5 / 49.5 / 53.0. AVX2 64-bit
+  lane-ops: 29.3 / 221.8 / 473.3 G/s. Bandwidth saturates on the 8 P-cores.
+  The foreign load averaged 1.8 cores (AWCC, Task Manager), so the 24-thread
+  rows are lower bounds.
+- Bound: one pass over the 837 MB snapshot takes at least 9.2 ms at peak
+  read bandwidth, under 10^-4 of ARWLF's 290.2 s at 24 threads. ARWLF is not
+  bound by reading its input. ARWLF's fraction of the SIMD peak needs an
+  instruction count per pair, which was not measured; no figure is claimed.
+- Remaining estimates (not run, not approved):
+  - 64-cell DuckDB campaign, 3 repeats x 1, 8, 24 threads: about 5.6 h of
+    queries plus about 0.8 h of checking. Both are scaled from the pilot by
+    the logical-pair ratio 8.01.
+  - Phase 4a: the 32 snapshots of results/arwlf/full-solve-n108-s0x8001 are
+    no longer on disk, so they must be captured again (4,111 s recorded,
+    about 1.1 h). The serial root took 62.02 h; at Phase 3's 11.79x on 24
+    threads that is about 5.3 h, so about 6.5 h in total, if the speedup
+    holds on every attempt. ter_arwlf_solve_attempt has no parallel root
+    yet, so Phase 4a needs code and tests before it can run.
 
 
 PHASE 3 - Scaling study                                     STATUS: STRONG SCALING DONE
@@ -707,6 +757,11 @@ Phase 2 sweep, Phase 2b (DuckDB sample plus one bandwidth/SIMD probe), Phase
 Update 2026-12-24: the Phase 2 sweep is done (see its record). Remaining:
 Phase 2b (DuckDB pilot with --cells=8, then the sample run; the
 bandwidth/SIMD probe; the novelty survey), Phase 4a, Phase 5, Phase 6.
+Update 2026-12-25: the Phase 2b DuckDB pilot (9 of 9 exact) and the
+bandwidth/SIMD roofline are done (see the Phase 2b record). Remaining: the
+64-cell DuckDB campaign (about 6.5 h, awaiting approval), the novelty
+survey, Phase 4a (parallel root in the solve harness, then about 6.5 h),
+Phase 5, Phase 6.
 Update 2026-12-13: Phase 2 source and bounded checks are in place. The
 64-cell paper run awaits separate approval. Phase 2b remains separate,
 including DuckDB, hardware ceilings and the survey. Before Phase 3:
