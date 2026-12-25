@@ -657,8 +657,8 @@ bench_guard.ps1 -SuspendHeavy as Administrator, on AC in every guard sample.
     no longer on disk, so they must be captured again (4,111 s recorded,
     about 1.1 h). The serial root took 62.02 h; at Phase 3's 11.79x on 24
     threads that is about 5.3 h, so about 6.5 h in total, if the speedup
-    holds on every attempt. ter_arwlf_solve_attempt has no parallel root
-    yet, so Phase 4a needs code and tests before it can run.
+    holds on every attempt. This early estimate excludes the two serial
+    reruns added in the Phase 4a implementation record below.
 
 
 PHASE 3 - Scaling study                                     STATUS: STRONG SCALING DONE
@@ -695,7 +695,7 @@ Shows it is correct:
   bench_guard.ps1, results in a new results/ folder with a README.
 
 
-PHASE 4 - End-to-end                                        STATUS: NOT STARTED
+PHASE 4 - End-to-end                          STATUS: 4a IMPLEMENTED, NOT RUN
 -----------------------------------------------------------------------------
 The solver from the first lists to the verified target already exists
 (ARWLF_FULL_SOLVE.md): per attempt, L3 -> L2 -> L1 with the solver's own merges
@@ -718,6 +718,75 @@ What:
 Shows it is correct:
 - The solver's independent witness verification. Attempt exhaustion stays
   AttemptLimitReached, never UNSAT.
+
+4a implementation record (2026-12-25; author decisions: 24 threads only;
+baseline = October's per-attempt times plus frozen serial ARWLF on attempts
+0 and 31 in the same session, declared before the run).
+- ter_arwlf_solve: solve_attempt_parallel replaces only the root pass with
+  run_arwlf_parallel. That is Steal, grain 1, steal_batches 8, the same
+  authority sink and a witness buffer. Steps 1 and 3-5 (load, structural
+  rule, parent rebuild from the raw snapshot, verify_full_ter_witness) are
+  shared with solve_attempt. Every record now carries the 14-field digest.
+- ter_arwlf_solve_attempt --backend=arwlf_parallel --threads=N: workers are
+  pinned to the first N processors of the P-then-E order. The record holds
+  the driver status, schedule, cpus, per-thread placement and "placed". A
+  worker pin failure exits 5.
+- Tests (Release, rerun 2026-12-26 on the final tree: 9 of 9 bounded
+  ter_arwlf* tests plus frozen backends passed in 564 s). ter_arwlf_solve_tests:
+  on all 32 scanned n=72 attempts and the Found attempt (seed 0x7201,
+  attempt 21), arwlf_parallel at 1, 8 and 24 workers equals forced serial
+  ARWLF in status, digest, accepted triples and verified parents. A pinned
+  8-worker run places every worker. Rejected options, an unknown backend,
+  n=36 and missing, damaged or header-forged snapshots fail closed, and an
+  attempt with no accepted triple skips the raw reload (1022 checks).
+  ter_arwlf_solve_cli_tests: the CLI on attempt 21 (parallel equals serial,
+  placement, schedule), 11 malformed --threads cases refused, and the
+  snapshot protected from --out.
+- ter2_root/scripts/arwlf_parallel_solve_plan.ps1 handles one attempt at a
+  time: capture, then an identity check against October's capture record
+  (sizes, file bytes) plus the snapshot SHA-256, then the parallel root, then
+  serial ARWLF on attempts 0 and 31. Root outputs must equal October's and
+  the parallel and serial digests must be identical; then the snapshot is
+  deleted. Runs and resumes require clean sources and a live bench.lock
+  owner unless -NoGuard explicitly waives the guard. Results go to
+  results/arwlf-parallel/phase4a/.
+- On resume the plan checks the build, saved captures, outputs, schedule,
+  placement, paired digests and provenance before skipping completed attempts.
+  An interrupted pair reuses its saved snapshot only after checking the
+  pending SHA-256. The hash binds the two runs to one new capture. October
+  supplied sizes and byte counts only. A malformed log,
+  nonempty uncommitted result or missing checkpoint stops the plan for
+  inspection. An empty result from an interrupted launch can be retried.
+- The wrapper frees entry-order keys once family keys own their copies.
+  Only DISPATCH allocates radix tables. The checksummed raw reload runs only
+  when a triple was accepted: it rebuilds the parents, and its header must
+  match the original. An attempt with nothing accepted (every October
+  attempt) no longer re-reads its 1 GB snapshot (about 1.5 s each in
+  October's rebuild_ms); its rebuild_ms is 0.
+- The serial runner pre-reserves 4096 witness entries before the root timer
+  and runs a single pass. More matches can still trigger growth inside the
+  frozen noexcept sink. The parallel driver's bounded replay is unchanged.
+- Checks on intermediate trees (2026-12-25): 956 solve checks, and the CLI
+  and frozen checks under MSVC ASan. The rerun above supersedes them; ASan
+  was not rerun on the final tree.
+- bench.lock liveness: a live guard holds bench.lock open for writing,
+  shared read-only, so the plan and a second guard test that handle (a
+  sharing violation), not the PID. The PID test failed both ways: pwsh reads
+  the start time of a process it cannot open as empty, so a stale lock whose
+  PID was reused passed the plan's check, and that reuse made the next guard
+  refuse to start.
+- The plan restores its own processor affinity before each child (the
+  guard's restore can lag by minutes), refuses a shell whose affinity is
+  restricted at launch, and hashes snapshots through a 1 MiB buffer (1 GiB
+  SHA-256: 0.45 s instead of 1.08 s, median of 5). A stand-in harness ran it
+  end to end (2026-12-26): two attempts with provenance SHA-256 equal to an
+  independent hash, a resume that re-ran nothing, refusals with no lock, a
+  stale lock and a restricted shell, and every child started with the full
+  affinity after the shell was narrowed. The n=108 campaign remains unrun.
+- bench_guard.ps1 now also counts ter_arwlf_solve_attempt as a benchmark. Before
+  that it would only have logged the root stage, without protecting it.
+- Estimate (not run): about 1.1 h capture + 5.3 h parallel root (October's
+  62.0 h / 11.79) + 3.9 h serial (October: 1.85 h + 2.07 h) = about 10.5 h.
 
 
 PHASE 5 - Generality                                        STATUS: NOT STARTED
@@ -760,7 +829,7 @@ bandwidth/SIMD probe; the novelty survey), Phase 4a, Phase 5, Phase 6.
 Update 2026-12-25: the Phase 2b DuckDB pilot (9 of 9 exact) and the
 bandwidth/SIMD roofline are done (see the Phase 2b record). Remaining: the
 64-cell DuckDB campaign (about 6.5 h, awaiting approval), the novelty
-survey, Phase 4a (parallel root in the solve harness, then about 6.5 h),
+survey, Phase 4a (implemented, about 10.5 h including serial reruns),
 Phase 5, Phase 6.
 Update 2026-12-13: Phase 2 source and bounded checks are in place. The
 64-cell paper run awaits separate approval. Phase 2b remains separate,

@@ -53,6 +53,9 @@ Pass run_selection(const Backend backend, const mr8::Dataset& data, rg::RootInde
                    const a64::FamilyKeys& keys, rg::RadixTables& tables,
                    const ter::translated_tag::AuthorityTables& authority) {
   Pass pass;
+  // Give the frozen noexcept sink room for typical witness counts before timing.
+  // The vector can still grow if an input produces more witnesses.
+  pass.witnesses.reserve(4096U);
   rg::RootSink sink;
   sink.data = &data;
   sink.index = &index;

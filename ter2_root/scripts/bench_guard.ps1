@@ -1,5 +1,5 @@
 # Benchmark guard: protects and audits a running TER root benchmark
-# (ter_arwlf_campaign / ter_arwlf_whole_root).  Start it in a second PowerShell
+# (including ter_arwlf_solve_attempt).  Start it in a second PowerShell
 # window (as Administrator for full effect) next to the benchmark; stop it with
 # Ctrl+C after the benchmark is done.  It changes nothing about the benchmark's
 # computation.
@@ -36,7 +36,7 @@
 # conditions the earlier results were measured under); it logs the power plan.
 
 param(
-    [int]$IntervalSeconds = 5,
+    [ValidateRange(1, 2147483)][int]$IntervalSeconds = 5,
     [int]$ReservedCpu = -1,  # -1 = the processor pin_to_p_core chooses (see above)
     [switch]$SuspendHeavy,
     [switch]$Observe,
@@ -52,7 +52,8 @@ $coreLog = Join-Path (Split-Path $log) ([IO.Path]::GetFileNameWithoutExtension($
 # duckdb: the child of ter_duckdb_root_bench (Phase 2b).  As a foreign process it
 # would lose CPU 13 from its 8- and 24-processor affinity.  ter_hw_roofline: the
 # Phase 2b hardware bound, which pins workers to every processor including 13.
-$benchPattern = '^ter_arwlf_(campaign|whole_root)$|^ter_.*_bench$|^ter_hw_roofline$|^duckdb$'
+# ter_arwlf_solve_attempt: the Phase 4a root stage (24 workers, CPU 13 first).
+$benchPattern = '^ter_arwlf_(campaign|whole_root|solve_attempt)$|^ter_.*_bench$|^ter_hw_roofline$|^duckdb$'
 $heavyPattern = '^(cl|link|lld-link|clang|clang-cl|clang\+\+|MSBuild|cmake|ctest|ninja|devenv|vctip|mspdbsrv)$|^ter_'
 
 Add-Type -Namespace TerGuard -Name Native -MemberDefinition @'
@@ -115,32 +116,23 @@ $admin =([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentit
     [Security.Principal.WindowsBuiltInRole]::Administrator)
 $mode = if ($Observe) { "observe" } else { "protect" }
 
-# --- bench.lock --------------------------------------------------------------
-if (Test-Path $lock) {
-    $owner = (Get-Content $lock -ErrorAction SilentlyContinue | Select-Object -First 1) -as [int]
-    if ($owner -and (Get-Process -Id $owner -ErrorAction SilentlyContinue)) {
-        throw "Another bench_guard (pid $owner) already holds $lock."
-    }
-}
-"$PID`n$((Get-Date).ToUniversalTime().ToString('o'))" | Set-Content -Encoding utf8 $lock
-
 $me = Get-Process -Id $PID
-$me.PriorityClass = "AboveNormal"  # above background, still below the benchmark's High
+$originalPriority = $me.PriorityClass
+$priorities = @{}
 $changedAffinity = @{}   # "pid|startTicks" -> @{ process; original }
 $suspended = @{}         # same key -> process
 $wsLocked = @{}          # same key -> process
 $lastCpu = @{}           # same key -> total processor seconds
-$lastTime = Get-Date
 $header = "utc,mode,admin,interval_s,benchmarks,bench_cpu_cores,bench_ws_gib,bench_private_gib,bench_page_faults_per_s," +
           "foreign_cpu_cores,machine_busy_cores,guard_cpu_cores,top_foreign,heavy,suspended,reserved_cpu_perf_pct,total_perf_pct," +
           "free_mem_gib,on_ac,affinity_moved,affinity_failed,ws_locked,power_plan"
-if (-not (Test-Path $log)) { New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null; $header | Set-Content -Encoding utf8 $log }
-if (-not (Test-Path $coreLog)) { $coreHeader | Set-Content -Encoding utf8 $coreLog }
-$plan = ((powercfg /getactivescheme) -join " ") -replace '.*\(([^)]*)\).*', '$1'
-
 function Get-Key($p) { try { "$($p.Id)|$($p.StartTime.Ticks)" } catch { $null } }
 
 function Restore-All {
+    foreach ($entry in $priorities.Values) {
+        try { if (-not $entry.process.HasExited) { $entry.process.PriorityClass = $entry.original } } catch {}
+    }
+    $priorities.Clear()
     foreach ($entry in $changedAffinity.Values) {
         try { if (-not $entry.process.HasExited) { $entry.process.ProcessorAffinity = $entry.original } } catch {}
     }
@@ -159,18 +151,39 @@ function Restore-All {
     $changedAffinity.Clear(); $suspended.Clear(); $wsLocked.Clear()
 }
 
-Write-Host "bench_guard: mode=$mode admin=$admin reserved cpu=$ReservedCpu suspend-heavy=$([bool]$SuspendHeavy) log=$log"
-if (-not $admin -and -not $Observe) {
-    Write-Host "  (not elevated: system processes cannot be moved; run as Administrator for full effect)"
-}
-[void][TerGuard.Native]::SetThreadExecutionState($ES_CONTINUOUS -bor $ES_SYSTEM_REQUIRED)
-foreach ($p in Get-Process) {
-    $key = Get-Key $p
-    if ($key) { try { $lastCpu[$key] = $p.TotalProcessorTime.TotalSeconds } catch {} }
-}
-$lastTime = Get-Date
-$intervals = 0
+# --- bench.lock --------------------------------------------------------------
+# Keep the writer open throughout setup and monitoring: while it is open no
+# other process can open bench.lock for writing, and the OS closes it even if
+# this guard is killed.  That sharing violation is the liveness test, here and
+# in arwlf_parallel_solve_plan.ps1; a lock left behind by a dead guard is
+# reused.  The owner's PID is not a test: PIDs are reused.
 try {
+    $lockFile = [IO.File]::Open($lock, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+} catch [IO.IOException] {
+    if ($_.Exception.HResult -ne -2147024864) { throw }  # 0x80070020: sharing violation
+    throw "Another bench_guard (pid $(Get-Content -LiteralPath $lock -TotalCount 1 -ErrorAction SilentlyContinue)) already holds $lock."
+}
+try {
+    $ownerBytes = [Text.Encoding]::UTF8.GetBytes("$PID`n$((Get-Date).ToUniversalTime().ToString('o'))`n")
+    $lockFile.SetLength(0)
+    $lockFile.Write($ownerBytes, 0, $ownerBytes.Length)
+    $lockFile.Flush()
+    $me.PriorityClass = "AboveNormal"
+    if (-not (Test-Path $log)) { New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null; $header | Set-Content -Encoding utf8 $log }
+    if (-not (Test-Path $coreLog)) { $coreHeader | Set-Content -Encoding utf8 $coreLog }
+    $plan = ((powercfg /getactivescheme) -join " ") -replace '.*\(([^)]*)\).*', '$1'
+
+    Write-Host "bench_guard: mode=$mode admin=$admin reserved cpu=$ReservedCpu suspend-heavy=$([bool]$SuspendHeavy) log=$log"
+    if (-not $admin -and -not $Observe) {
+        Write-Host "  (not elevated: system processes cannot be moved; run as Administrator for full effect)"
+    }
+    [void][TerGuard.Native]::SetThreadExecutionState($ES_CONTINUOUS -bor $ES_SYSTEM_REQUIRED)
+    foreach ($p in Get-Process) {
+        $key = Get-Key $p
+        if ($key) { try { $lastCpu[$key] = $p.TotalProcessorTime.TotalSeconds } catch {} }
+    }
+    $lastTime = Get-Date
+    $intervals = 0
     while ($MaxIntervals -eq 0 -or $intervals -lt $MaxIntervals) {
         Start-Sleep -Seconds $IntervalSeconds
         $intervals++
@@ -181,7 +194,7 @@ try {
         $bench = @($all | Where-Object { $_.ProcessName -match $benchPattern })
         $benchIds = @($bench | ForEach-Object { $_.Id })
         $benchCpu = 0.0; $foreignCpu = 0.0; $guardCpu = 0.0
-        $foreign = @()
+        $foreign = [Collections.Generic.List[object]]::new()
         $seen = @{}
         foreach ($p in $all) {
             if ($p.Id -eq 0 -or $p.Id -eq 4) { continue }
@@ -195,24 +208,40 @@ try {
                 $lastCpu[$key] = $cpu
                 if ($benchIds -contains $p.Id) { $benchCpu += $delta }
                 elseif ($p.Id -eq $PID) { $guardCpu += $delta }
-                else { $foreignCpu += $delta; if ($delta -gt 0.02) { $foreign += [pscustomobject]@{ n = $p.ProcessName; c = $delta } } }
+                else { $foreignCpu += $delta; if ($delta -gt 0.02) { $foreign.Add([pscustomobject]@{ n = $p.ProcessName; c = $delta }) } }
             }
         }
         foreach ($k in @($lastCpu.Keys)) { if (-not $seen.ContainsKey($k)) { $lastCpu.Remove($k) } }
+        # Long runs can span many short-lived processes. Keep only live handles.
+        foreach ($map in @($priorities, $changedAffinity, $suspended, $wsLocked)) {
+            foreach ($k in @($map.Keys)) {
+                if (-not $seen.ContainsKey($k)) {
+                    $tracked = if ($map -eq $priorities -or $map -eq $changedAffinity) { $map[$k].process } else { $map[$k] }
+                    try { if ($tracked.HasExited) { $map.Remove($k) } } catch {}
+                }
+            }
+        }
         $heavy = @($all | Where-Object { $_.ProcessName -match $heavyPattern -and $benchIds -notcontains $_.Id })
 
         $moved = 0; $failed = 0
         if (-not $Observe -and $bench.Count -gt 0) {
             foreach ($b in $bench) {
-                try { if ($b.PriorityClass -ne "High") { $b.PriorityClass = "High" } } catch { $failed++ }
                 $key = Get-Key $b
-                if ($key -and -not $wsLocked.ContainsKey($key)) {
-                    $min = [uint64]$b.PrivateMemorySize64 + 256MB
-                    if ([TerGuard.Native]::SetProcessWorkingSetSizeEx($b.Handle, [UIntPtr]::new($min), [UIntPtr]::new($min * 2),
-                            $QUOTA_LIMITS_HARDWS_MIN_ENABLE -bor $QUOTA_LIMITS_HARDWS_MAX_DISABLE)) {
-                        $wsLocked[$key] = $b
-                    } else { $failed++ }
-                }
+                if (-not $key) { $failed++; continue }
+                try {
+                    $priority = $b.PriorityClass
+                    if ($priority -ne "High") {
+                        if (-not $priorities.ContainsKey($key)) { $priorities[$key] = @{ process = $b; original = $priority } }
+                        $b.PriorityClass = "High"
+                    }
+                    if (-not $wsLocked.ContainsKey($key)) {
+                        $min = [uint64]$b.PrivateMemorySize64 + 256MB
+                        if ([TerGuard.Native]::SetProcessWorkingSetSizeEx($b.Handle, [UIntPtr]::new($min), [UIntPtr]::new($min * 2),
+                                $QUOTA_LIMITS_HARDWS_MIN_ENABLE -bor $QUOTA_LIMITS_HARDWS_MAX_DISABLE)) {
+                            $wsLocked[$key] = $b
+                        } else { $failed++ }
+                    }
+                } catch { $failed++ }  # benchmark may have exited since Get-Process
             }
             foreach ($p in $all) {
                 if ($benchIds -contains $p.Id -or $p.Id -eq 0 -or $p.Id -eq 4) { continue }
@@ -220,7 +249,8 @@ try {
                     $mask = [int64]$p.ProcessorAffinity
                     if (($mask -band $reservedBit) -ne 0 -and ($mask -band -bnot $reservedBit) -ne 0) {
                         $key = Get-Key $p
-                        if ($key -and -not $changedAffinity.ContainsKey($key)) { $changedAffinity[$key] = @{ process = $p; original = $p.ProcessorAffinity } }
+                        if (-not $key) { $failed++; continue }
+                        if (-not $changedAffinity.ContainsKey($key)) { $changedAffinity[$key] = @{ process = $p; original = [IntPtr]$mask } }
                         $p.ProcessorAffinity = [IntPtr]($mask -band -bnot $reservedBit)
                         $moved++
                     }
@@ -230,17 +260,23 @@ try {
                 foreach ($h in $heavy) {
                     $key = Get-Key $h
                     if ($key -and -not $suspended.ContainsKey($key)) {
-                        try { [void][TerGuard.Native]::NtSuspendProcess($h.Handle); $suspended[$key] = $h } catch { $failed++ }
+                        try {
+                            if ([TerGuard.Native]::NtSuspendProcess($h.Handle) -eq 0) { $suspended[$key] = $h }
+                            else { $failed++ }
+                        } catch { $failed++ }
                     }
                 }
             }
         }
-        if ($bench.Count -eq 0 -and ($suspended.Count -gt 0 -or $changedAffinity.Count -gt 0 -or $wsLocked.Count -gt 0)) {
+        if ($bench.Count -eq 0 -and ($priorities.Count -gt 0 -or $suspended.Count -gt 0 -or $changedAffinity.Count -gt 0 -or $wsLocked.Count -gt 0)) {
             Restore-All   # benchmark finished: give everything back
         }
 
         $benchWs = 0.0; $benchPrivate = 0.0; $faults = ""
-        foreach ($b in $bench) { $b.Refresh(); $benchWs += $b.WorkingSet64 / 1GB; $benchPrivate += $b.PrivateMemorySize64 / 1GB }
+        foreach ($b in $bench) {
+            try { $b.Refresh(); $benchWs += $b.WorkingSet64 / 1GB; $benchPrivate += $b.PrivateMemorySize64 / 1GB }
+            catch { continue }  # process exited
+        }
         $reservedPerf = ""; $totalPerf = ""; $machineBusy = ""; $free = ""
         $corePerf = @{}  # logical processor -> % Processor Performance
         try {
@@ -282,6 +318,8 @@ try {
 } finally {
     Restore-All
     [void][TerGuard.Native]::SetThreadExecutionState($ES_CONTINUOUS)
-    Remove-Item -Force $lock -ErrorAction SilentlyContinue
+    try { $me.PriorityClass = $originalPriority } catch {}
+    $lockFile.Dispose()
+    Remove-Item -LiteralPath $lock -Force -ErrorAction SilentlyContinue
     Write-Host "bench_guard: restored affinities, resumed suspended processes, released bench.lock"
 }

@@ -172,13 +172,34 @@ target_link_libraries(ter_arwlf_parallel_bench PRIVATE ter_arwlf_parallel)
 
 # Full TER attempts with the frozen root backends (ARWLF_FULL_SOLVE.md): the per-attempt root stage plus
 # the solver's own witness verification, and its differential tests against the classic solver.
-ter2_executable(ter_arwlf_solve_attempt campaign/ter_arwlf_solve_attempt_main.cpp campaign/ter_arwlf_solve.cpp
-                campaign/ter_arwlf_whole_root.cpp)
-ter2_executable(ter_arwlf_solve_tests tests/ter_arwlf_solve_tests.cpp campaign/ter_arwlf_solve.cpp
-                campaign/ter_arwlf_whole_root.cpp)
+add_library(ter_arwlf_solve STATIC campaign/ter_arwlf_solve.cpp campaign/ter_arwlf_whole_root.cpp)
+target_link_libraries(ter_arwlf_solve PUBLIC ter_arwlf_parallel)
+ter_enable_strict_warnings(ter_arwlf_solve)
+ter2_executable(ter_arwlf_solve_attempt campaign/ter_arwlf_solve_attempt_main.cpp)
+ter2_executable(ter_arwlf_solve_tests tests/ter_arwlf_solve_tests.cpp)
+target_link_libraries(ter_arwlf_solve_attempt PRIVATE ter_arwlf_solve)
+target_link_libraries(ter_arwlf_solve_tests PRIVATE ter_arwlf_solve)
 add_test(NAME ter_arwlf_solve_tests
          COMMAND ter_arwlf_solve_tests "${CMAKE_CURRENT_BINARY_DIR}/solve_tests_scratch")
 set_tests_properties(ter_arwlf_solve_tests PROPERTIES TIMEOUT 3600)
+# Phase 4a (PHASE_PLANS.txt): the parallel ARWLF driver as the attempt's root
+# pass. Warnings are errors in the wrapper and its shared serial runner.
+set_source_files_properties(
+    campaign/ter_arwlf_solve.cpp
+    campaign/ter_arwlf_whole_root.cpp
+    campaign/ter_arwlf_solve_attempt_main.cpp
+    tests/ter_arwlf_solve_tests.cpp
+    PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>"
+)
+add_test(NAME ter_arwlf_solve_cli_tests
+         COMMAND ${CMAKE_COMMAND}
+                 "-DTEST_CAPTURE=$<TARGET_FILE:ter_root_snapshot_capture>"
+                 "-DTEST_SOLVE=$<TARGET_FILE:ter_arwlf_solve_attempt>"
+                 "-DTEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/solve_cli_scratch"
+                 "-DTEST_ROOT=${PROJECT_SOURCE_DIR}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/ter_arwlf_solve_cli_tests.cmake"
+         CONFIGURATIONS Release)
+set_tests_properties(ter_arwlf_solve_cli_tests PROPERTIES SKIP_REGULAR_EXPRESSION "SKIPPED:" TIMEOUT 600)
 
 # Independent scalar hash-join baseline; frozen sources remain unchanged.
 add_library(ter_hash_join_root STATIC campaign/ter_hash_join_root.cpp)
