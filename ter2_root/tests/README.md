@@ -49,6 +49,40 @@ the process (the donor cannot cancel a collective); only complete verified
 repeats are ever written, and `--resume` continues after the last one. AC is
 sampled every 10 ms during each measurement.
 
+## JPDC Phase 5 (generality)
+
+Synthetic non-TER joins `Q + X == Y (mod 2^w)`, built with the Phase 2
+configuration above (`-DTER_PHASE2=ON`). With the repository-root
+`bench.lock` absent, from the repository root:
+
+```powershell
+cmake --build build-phase2 --config Release --parallel --target ter_arwlf_generality_tests ter_arwlf_generality_bench
+ctest --test-dir build-phase2 -C Release --output-on-failure -R '^(ter_frozen_root_backends|ter_arwlf_generality_.*)$'
+```
+
+| Entry | What it verifies |
+|---|---|
+| `ter_arwlf_generality_tests` | No snapshot. On all four regimes at smoke scale, serial frozen ARWLF (AVX2 and scalar sweeps, sweep kind checked) and ARWLF, IPS2Ra and Abseil through `phase2::run` at 1, 3 and 8 threads, in digest and witness mode, against an independent whole-value oracle: all 14 digest fields and the sorted witness multiset, with planted multiplicities, 2^w wraps and near misses. The oracle is checked against a cubic brute force; generator determinism and laws, the join authority, the pinned paper specs and spec refusals are tested too. |
+| `ter_arwlf_generality_cli_tests` | Windows Release, smoke scale only. All four regimes at 1, 8 and 24 threads: CPU placement, P order, schema (keys unique ignoring case), exactness, equal digests, both passes written, fixed shuffle, refusals, and `--resume` of a cut campaign. Skip 77 off the reference host. |
+
+For a host restricted to CPU 13, run the CLI test directly with
+`python ter2_root/tests/ter_arwlf_generality_cli_tests.py build-phase2-msvc/ter_arwlf_generality_bench.exe --single-core`
+(adjust the executable path for your build). This selects the one-worker
+matrix. The default CTest still exercises all three thread counts.
+
+The CLI pins smoke instance hashes, outputs and whole-value multiplicities.
+Resume checks the file tail before setup. For a partial campaign it checks
+the writer's field order, session boundaries, instance and build metadata,
+schedule, pins, worker totals and digest. It rejects incomplete, duplicated,
+reordered or mismatched rows without modifying the file. Timing and memory
+checks establish internal consistency but cannot verify historical readings.
+
+The harness releases the group directories and copies of the Y values after
+recording multiplicities. It retains the fixed bitmaps and frees the original
+whole-value lists after validation. Before each pass it subtracts
+current private commit, including the live reference, from the job ceiling.
+The unchanged Phase 2 layout still requires digit padding.
+
 ## JPDC Phase 2b (DuckDB)
 
 Windows only; uses the installed DuckDB CLI (never installs it). With the
@@ -65,5 +99,5 @@ ctest --test-dir build-phase2b-msvc -C Release --output-on-failure -R '^(ter_fro
 | `ter_duckdb_root_tests` | No snapshot. The checker's complete-campaign rule, export table hashes and the dataset id, and the join SQL run by DuckDB against a brute-force oracle in the unpacked (k, h) form: W=58, H=5 (n=108 geometry) and W=41, H=0, with both carries, the packed 2^(W+H) wrap, kappa, duplicates and near misses. Skip 77 only without DuckDB. |
 | `ter_duckdb_root_cli_tests` | Release. n=72 smoke only: plain and planted campaigns exported, run at 1 and 8 threads and checked exact; a changed table, an incomplete campaign, a misnamed `--duckdb` refused; `--resume` of a cut campaign keeps the run order and passes the checker. Skip 77 off the reference host or without DuckDB. |
 
-**Files directly in this folder:** 22 (besides this README).
+**Files directly in this folder:** 25 (besides this README).
 Repository-wide status of every file: [`LEGACY_MAP.md`](../../LEGACY_MAP.md).

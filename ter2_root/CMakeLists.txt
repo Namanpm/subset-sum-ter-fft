@@ -279,6 +279,29 @@ if(TER_PHASE2)
         set_tests_properties(ter_arwlf_parallel_baselines_cli_tests PROPERTIES
             SKIP_RETURN_CODE 77 TIMEOUT 180)
     endif()
+
+    # JPDC Phase 5 (PHASE_PLANS.txt): synthetic non-TER three-list joins through
+    # the same Phase 2 adapters.  New targets only; warnings are errors.
+    ter2_test(ter_arwlf_generality_tests tests/ter_arwlf_generality_tests.cpp campaign/ter_phase5_workload.cpp)
+    target_link_libraries(ter_arwlf_generality_tests PRIVATE ter_parallel_baselines)
+    phase2_strict(ter_arwlf_generality_tests)
+    set_tests_properties(ter_arwlf_generality_tests PROPERTIES TIMEOUT 120)
+    ter2_executable(ter_arwlf_generality_bench campaign/ter_arwlf_generality_bench_main.cpp
+        campaign/ter_phase5_workload.cpp)
+    phase2_strict(ter_arwlf_generality_bench)
+    target_link_libraries(ter_arwlf_generality_bench PRIVATE ter_parallel_baselines)
+    target_compile_definitions(ter_arwlf_generality_bench PRIVATE
+        TER_PHASE5_BUILD="$<CONFIG>"
+        TER_ABSL_REV="${TER_ABSL_REV}" TER_TBB_REV="${TER_TBB_REV}" TER_IPS_REV="${TER_IPS_REV}"
+        TER_IPS_PATCH="${TER_IPS_PATCH}")
+    if(WIN32)
+        target_link_libraries(ter_arwlf_generality_bench PRIVATE bcrypt)
+        add_test(NAME ter_arwlf_generality_cli_tests
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/ter_arwlf_generality_cli_tests.py"
+                "$<TARGET_FILE:ter_arwlf_generality_bench>"
+            CONFIGURATIONS Release)
+        set_tests_properties(ter_arwlf_generality_cli_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+    endif()
 endif()
 
 # JPDC Phase 2b (PHASE_PLANS.txt): DuckDB on the Phase 2 sample.  New targets

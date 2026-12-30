@@ -789,7 +789,7 @@ baseline = October's per-attempt times plus frozen serial ARWLF on attempts
   62.0 h / 11.79) + 3.9 h serial (October: 1.85 h + 2.07 h) = about 10.5 h.
 
 
-PHASE 5 - Generality                                        STATUS: NOT STARTED
+PHASE 5 - Generality                              STATUS: IMPLEMENTED, NOT RUN
 -----------------------------------------------------------------------------
 What:
 - Synthetic exact three-list modular join workloads that are not TER, to show
@@ -797,6 +797,140 @@ What:
 
 Shows it is correct:
 - Oracle comparison on small inputs.
+
+Implementation record (2026-12-29; the timed sweep awaits approval).
+- Join: Q[a] + X[b] == Y[c] (mod 2^w), 35 <= w <= 69 (ARWLF needs
+  W = min(w, 64) - 6 >= 29; at most 5 bits above 64). No TER instance,
+  parent or attempt. ter2_root/campaign/ter_phase5_workload.{hpp,cpp} draw
+  each instance from one SplitMix64 stream (integer arithmetic only) and
+  build the donor shape every root backend reads with finish() from
+  ter2_root/tests/ter_synthetic_root.hpp, the construction the synthetic
+  root tests use: 64 families by the low 6 bits, all 4,096 cells, full keys.
+- Regimes, fixed by phase5::spec. Paper: |Q| = 2^12, |X| = |Y| = 2^21,
+  256 planted triples. Smoke (tests): 2^8, 2^15, 2^15, 32 planted.
+    sparse    w = 64, uniform, seed 0x5001. Only the planted triples and the
+              carry-chain specials (with cross matches among them) match
+              (expected random matches 2^54 / 2^64 = 2^-10).
+    moderate  w = 36, uniform, seed 0x5002. About 2^54 / 2^36 = 262,144.
+    dense     w = 40, seed 0x5003, top-of-range cluster R = 27 (smoke 23):
+              Q, X = 2^w - 1 - a with a < 2^R, Y with a < 2^(R+1). About
+              2^54 / 2^28 = 67.1 million matches; nearly all wrap 2^w (those
+              with a carry-chain special x = 1 do not).
+    skewed    w = 69, uniform, seed 0x5004. Key-frequency skew: random X and
+              Y keys in runs of 1, 2, 4, ..., 256 equal values, each run
+              length holding the same share of entries; planted members
+              repeated 1, 2 or 4 times (expected random matches 2^-15).
+  Every regime also plants carry chains (the 2^w wrap, the carry out of bit
+  64 when w > 64, carries across bits 6, 19, 32, 45, 58 where below
+  min(w, 64)) and near misses y = q + x + 2^b (b = 0, 6, 19, 25, 32, 45, 58,
+  64, w - 1, where below w).
+  Families and |Q_s| stay uniform, because |Q_s| scales every method's
+  per-cell cost and the Phase 2 adapters claim about 4096 / 4T cells per
+  batch in flat s*64+t order: uneven families would mainly measure that
+  scheduler, not the joins. So review (2026-12-29) dropped a family skew and
+  confined the equal-key runs to X and Y.
+- Join authority (replaces TER's in the frozen sink): low-32 sums with Y
+  negated against tau_low32 = 0, then the frozen multi-word residue check of
+  Q + X - Y == 0 (mod 2^w); no structural rule. Every exact triple counts as
+  residue-exact and is collected as a witness; structural stays 0.
+  phase2::run's layout guard requires w zero digit bytes per entry (never
+  read): 144-276 MiB at paper scale, recorded as authority_digit_bytes.
+- Methods: ARWLF (Phase 1 driver: Steal, grain 1, steal_batches 8), the
+  IPS2Ra sort-merge and the Abseil hash join, all through the unchanged
+  phase2::run, at 1 (CPU 13), 8 P and 24 all threads (phase2::pins; the full
+  8-P group includes CPUs 0 and 23). K2 and the repository hash join are not
+  run.
+- ter_arwlf_generality_bench (campaign/ter_arwlf_generality_bench_main.cpp;
+  Release, AC, usable AVX2 and CPU 13 required, else exit 5), one regime per
+  process: --regime=NAME, --out=PATH (new unless --resume), --run=ID,
+  --threads, --repeats (3), --shuffle=SEED, --memory-limit-mib (16,384, a job
+  ceiling), --resume, --smoke. Before any
+  timed run: serial frozen ARWLF (counting, then collecting pass) is the
+  reference; its digest must equal the join authority's for its witnesses;
+  every witness exact on whole values and unique; every planted combination
+  present; every near miss absent; an independent whole-value spot oracle
+  (low-word bitmap, then sorted Y and lower_bound) on 16 Q entries (8
+  planted, 8 drawn) equal to the reference restricted to them. Every
+  configuration then runs a digest pass
+  and a witness pass, both written (every regime is positive); each must
+  equal the reference in all 14 fields, the witness pass also in its sorted
+  multiset. Pins, cells and units (4,096), logical pairs, worker accounting
+  (calls, steals, replays, buffer growths) and, for ARWLF, AVX2 and
+  full_hits == triples <= fast_hits <= projected_hits are checked per
+  record; only complete verified repeats are written. Each pass's worker
+  budget is the job ceiling minus live private commit. --resume re-checks
+  every existing row (identity, schedule, results, worker totals) and
+  refuses a mismatch; it never repairs the file.
+- JSONL: the Phase 2 measurement fields (its snapshot and sample fields
+  replaced by instance_rule, instance_seed and instance_hash), plus regime
+  parameters, Q (= w), W, sizes, family sizes, the largest whole-value
+  multiplicity per list (specials included),
+  arwlf_packets_per_pair (frozen selected_packets / logical pairs; the
+  dispatcher admits ARWLF at <= 1/16), y_nonempty_leaves,
+  x_mean_overflow_blocks, expected_random_outputs, outputs, outputs_per_pair
+  (outputs / |Q||X|), outputs_per_triple (outputs / |Q||X||Y|), ARWLF
+  main_rows, filter_survivors and projected, fast and full hits,
+  witness_count, and authority and reference memory. Witness lists are
+  verified in memory, not written (the dense regime holds about 6.7e7).
+- Tests (Release /W4 /WX, build-phase2-msvc, 2026-12-30, all passed):
+  - ter_arwlf_generality_tests: 393 checks, 0 failures, 5.8 s. On all four
+    regimes at smoke scale, serial frozen ARWLF (AVX2 and scalar sweeps,
+    sweep kind checked) and ARWLF, IPS2Ra and Abseil through phase2::run at
+    1, 3 and 8 threads, in digest and witness mode, equal the independent
+    oracle in all 14 fields and the sorted witness multiset (planted
+    multiplicities, 2^w wraps, near misses absent). The oracle equals a cubic
+    brute force on tiny instances of every law and on bitmap collisions, and
+    refuses out-of-width values. Paper specs and their expected outputs are
+    pinned; out-of-range specs, including special cases one slot too many,
+    are refused before allocating.
+  - ter_arwlf_generality_cli_tests (Windows Release): smoke runs of all four
+    regimes at 1, 8 and 24 threads, 90 records validated (pinned instance
+    hashes, outputs and multiplicities, pins, P order, schema, exactness,
+    equal digests), shuffle and resume replays equal (three sessions too),
+    12 refusals plus 30 resume refusals (cut, reordered, duplicated or
+    single-field-corrupted rows; the file is left unchanged), 19.9 s. Exit 5
+    at any launch is a skip (77).
+  - Also passed: ter_frozen_root_backends, ter_arwlf_phase2_sample_tests,
+    ter_ips2ra_sort_tests, ter_arwlf_parallel_baselines_tests.
+- Known limits, to state with the results:
+  - Leaf density: in sparse, moderate and dense, about 4 X entries per leaf
+    at paper scale (an estimated 0.245 packets per pair, above the
+    dispatcher's 1/16 gate), so ARWLF's 16-lane rows are about a quarter
+    full; skewed packs its runs into fewer leaves (arwlf_packets_per_pair,
+    y_nonempty_leaves and x_mean_overflow_blocks record each regime). The
+    TER Phase 2 sample had about 13 per leaf. This understates ARWLF's
+    TER-root advantage.
+  - Dense: the cluster varies only mid byte 0 and the lowest bit of byte 1
+    (bit 27) of ARWLF's filter; byte 2 is constant (filter_survivors records
+    the effect), so output volume and a weaker filter are confounded there.
+  - Witness mode: phase2::run sorts the baselines' whole output on the
+    calling thread inside wall_ms (merge_ms records it); the ARWLF driver
+    sorts per thread and k-way merges. This inflates the baselines' 8- and
+    24-thread dense witness rows; report run_ms and merge_ms beside wall_ms.
+  - Abseil rebuilds a Y table per cell, 64 times per Y family per pass on the
+    full grid (sum_build_ms records it); IPS2Ra sorts each family once.
+  - ARWLF's FamilyStats (cost model input) is built once, untimed
+    (setup_stats_ms).
+  - Absolute working sets include the shared instance, the digit padding and
+    the reference witnesses; per-method memory is peak_ws_sampled_mib -
+    ws_before_mib.
+- Estimate (not run), from the Phase 2 per-pair costs on 2^33 logical pairs
+  per regime: digest pass about 130-160 s per repeat (1-thread IPS2Ra and
+  Abseil dominate), witness pass about 2x that (count plus replay), so
+  6.5-8 min per repeat; 3 repeats x 4 regimes about 1.3-1.6 h, plus a few
+  minutes of setup, references and checks.
+- Launch (after the commit, one shell): reconfigure build-phase2-msvc, build
+  and test the Phase 5 targets, start bench_guard.ps1 -SuspendHeavy, then the
+  four regimes in order. The guard narrows every other process's affinity,
+  the launching shell's included, while a benchmark runs, and a child
+  inherits it; so before each regime the shell restores its own affinity and
+  checks that a live guard holds bench.lock (the Phase 4a plan's probe). A
+  complete JSONL (54 rows: 9 configurations x 2 passes x 3 repeats) is
+  skipped and a partial one resumed. --resume requires the same executable,
+  so nothing is committed or rebuilt until all four regimes are done.
+  Windows can stop ranking CPU 13 first for seconds at a time (seen
+  repeatedly on 2026-12-30); a regime that starts then exits 5 and stops
+  the loop, and the resume command retries it.
 
 
 PHASE 6 - Paper for JPDC                                    STATUS: NOT STARTED
@@ -831,6 +965,8 @@ bandwidth/SIMD roofline are done (see the Phase 2b record). Remaining: the
 64-cell DuckDB campaign (about 6.5 h, awaiting approval), the novelty
 survey, Phase 4a (implemented, about 10.5 h including serial reruns),
 Phase 5, Phase 6.
+Update 2026-12-29: Phase 5 is implemented and its bounded tests pass (record
+above); its timed sweep (about 1.3-1.6 h) awaits approval.
 Update 2026-12-13: Phase 2 source and bounded checks are in place. The
 64-cell paper run awaits separate approval. Phase 2b remains separate,
 including DuckDB, hardware ceilings and the survey. Before Phase 3:
