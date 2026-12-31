@@ -789,7 +789,7 @@ baseline = October's per-attempt times plus frozen serial ARWLF on attempts
   62.0 h / 11.79) + 3.9 h serial (October: 1.85 h + 2.07 h) = about 10.5 h.
 
 
-PHASE 5 - Generality                              STATUS: IMPLEMENTED, NOT RUN
+PHASE 5 - Generality                                        STATUS: SWEEP DONE
 -----------------------------------------------------------------------------
 What:
 - Synthetic exact three-list modular join workloads that are not TER, to show
@@ -798,7 +798,8 @@ What:
 Shows it is correct:
 - Oracle comparison on small inputs.
 
-Implementation record (2026-12-29; the timed sweep awaits approval).
+Implementation record (2026-12-29). The paper sweep ran 2026-12-31 (record
+below).
 - Join: Q[a] + X[b] == Y[c] (mod 2^w), 35 <= w <= 69 (ARWLF needs
   W = min(w, 64) - 6 >= 29; at most 5 bits above 64). No TER instance,
   parent or attempt. ter2_root/campaign/ter_phase5_workload.{hpp,cpp} draw
@@ -932,8 +933,45 @@ Implementation record (2026-12-29; the timed sweep awaits approval).
   repeatedly on 2026-12-30); a regime that starts then exits 5 and stops
   the loop, and the resume command retries it.
 
+Sweep record (2026-12-31; results/arwlf-parallel/phase5/, README there).
+- Run: commit 78cbfe7, clean at configure, one executable for all records.
+  216 records (4 regimes x 3 methods x 1, 8, 24 threads x digest and witness
+  x 3 repeats), all Completed and exact. Main thread on CPU 13; AC on in
+  every guard sample; under bench_guard.ps1 -SuspendHeavy. 66 min in total
+  (plan: 1.3-1.6 h).
+- Median wall seconds, digest pass, at 1 / 8 / 24 threads. In brackets: the
+  baseline's time divided by ARWLF's at 24 threads.
+    sparse    ARWLF 3.261 / 0.514 / 0.374; IPS2Ra 57.57 / 8.443 / 3.816
+              (10.22x); Abseil 23.42 / 3.257 / 1.596 (4.27x)
+    moderate  ARWLF 3.667 / 0.569 / 0.388; IPS2Ra 57.62 / 8.014 / 3.586
+              (9.24x); Abseil 23.70 / 3.295 / 1.607 (4.14x)
+    dense     ARWLF 12.44 / 1.722 / 1.022; IPS2Ra 40.80 / 5.647 / 2.505
+              (2.45x); Abseil 34.61 / 4.969 / 2.497 (2.44x)
+    skewed    ARWLF 29.83 / 4.334 / 2.016; IPS2Ra 21.61 / 3.215 / 1.549
+              (0.77x); Abseil 17.12 / 2.506 / 1.184 (0.59x)
+- ARWLF is fastest on sparse, moderate and dense, and slowest on skewed, at
+  every thread count and in both passes.
+- Skewed cause, from the frozen source and the counts (not profiled): the
+  AVX2 overflow loop visits every X overflow block once per Y leaf.
+  - That is 308,640 x 61,703 = 1.904e10 visits per pass. Predicted overflow
+    rows: 1.488e8; recorded: 148,763,729.
+  - ARWLF therefore costs 21.1 ns per row on skewed, against 1.55 ns on
+    sparse.
+  - The frozen backend is unchanged.
+- Caveats:
+  - one instance per regime;
+  - the dispatcher would not admit ARWLF on any of them (0.16-0.245 packets
+    per pair, above its 1/16 gate);
+  - dense witness wall times include the baselines' serial 13.3 s output
+    merge (run_ms and merge_ms are in the README);
+  - ARWLF's 24-thread digest speedup is 8.7-9.5x on sparse and moderate,
+    where a pass lasts under 0.4 s;
+  - each process's first configuration (arwlf:8:p) ran with no warm-up;
+  - foreign load was above 2 cores in 6 of 636 guard samples;
+  - cooling state was not recorded.
 
-PHASE 6 - Paper for JPDC                                    STATUS: NOT STARTED
+
+PHASE 6 - Paper for JPDC                                STATUS: PACKAGE DRAFTED
 -----------------------------------------------------------------------------
 What:
 - Rewrite the paper for JPDC on the Elsevier template.
@@ -942,6 +980,25 @@ What:
 
 Shows it is correct:
 - Paper validator; every stated number traced to a results/ file.
+
+Package record (2026-12-31; paper/jpdc/, README there). Not submitted.
+- manuscript_jpdc.tex (elsarticle, preprint review, compiled to
+  manuscript_jpdc.pdf), references_jpdc.bib, highlights.txt,
+  cover_letter.txt, zenodo_checklist.md and five figures.
+- build_jpdc_artifacts.py writes every number of the text as a macro
+  (generated/numbers.tex), the ten tables, the figures, the highlights,
+  the cover letter and the checklist from the recorded results;
+  provenance.json lists each value's source files (SHA-256) and derivation.
+- audit_jpdc.py re-derives the headline numbers with independent code,
+  checks them against the result READMEs, rejects numerals typed into the
+  text, and checks the abstract (at most 250 words, no citation), the
+  highlights (at most 85 characters), citations, labels, the declarations,
+  the frozen files and the protected PDF/TeX files.
+- Open author items: the Zenodo version DOI (placeholder in the preamble),
+  the AI tool versions in the declarations, a full read of the PDF,
+  committing the Phase 4a and Phase 5 results, and pushing main.
+- validate_docx_only.py in strict local mode now lists the new PDF/TeX
+  files under paper/jpdc as added; the 42 protected files are unchanged.
 
 
 Current state
@@ -967,6 +1024,10 @@ survey, Phase 4a (implemented, about 10.5 h including serial reruns),
 Phase 5, Phase 6.
 Update 2026-12-29: Phase 5 is implemented and its bounded tests pass (record
 above); its timed sweep (about 1.3-1.6 h) awaits approval.
+Update 2026-12-31: the Phase 5 sweep is done in 66 min (see its record).
+ARWLF wins the sparse, moderate and dense regimes and loses skewed.
+Update 2026-12-31: the Phase 6 manuscript package is drafted in paper/jpdc
+(see its record); it has not been submitted.
 Update 2026-12-13: Phase 2 source and bounded checks are in place. The
 64-cell paper run awaits separate approval. Phase 2b remains separate,
 including DuckDB, hardware ceilings and the survey. Before Phase 3:

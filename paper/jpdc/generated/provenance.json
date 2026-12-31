@@ -1,0 +1,3421 @@
+{
+ "generator": "paper/jpdc/build_jpdc_artifacts.py",
+ "sources": {
+  "AGENTS": {
+   "path": "AGENTS.md",
+   "sha256": "9a9eddae17bf9ab7e3253ec263511ba9d45a4c500493f8db89ec3255209c92bd",
+   "bytes": 24867
+  },
+  "DRIVER_HPP": {
+   "path": "ter2_root/campaign/ter_arwlf_parallel.hpp",
+   "sha256": "07826503dd19a47d617564e1b022a60eb998fa3f461ef81845b71772c7588918",
+   "bytes": 14518
+  },
+  "FROZEN_AVX2": {
+   "path": "ter2_root/frozen/ter_arwlf_avx2.cpp",
+   "sha256": "640e3c0938251334de239686e49880309474a6ec00174310150da154cadbbe37",
+   "bytes": 10243
+  },
+  "FROZEN_HPP": {
+   "path": "ter2_root/frozen/ter_arwlf.hpp",
+   "sha256": "20164f29a17f161adf52089353dda52c010ab7f6ceed03a9239a357d537f5553",
+   "bytes": 10501
+  },
+  "FROZEN_MR8": {
+   "path": "ter2_root/frozen/ter_microreport8_kernels.hpp",
+   "sha256": "35a7705acb4ba38a6a1328d538a3b713edd85dfe5777d5e13a9f654d4cbd85dd",
+   "bytes": 17286
+  },
+  "FROZEN_SHA": {
+   "path": "ter2_root/frozen_root_backends.sha256",
+   "sha256": "beb43e9a966e5fd1462d091b8032f34b17fe123a77fdb0def9cea2edf6b47e80",
+   "bytes": 3209
+  },
+  "LICENSE": {
+   "path": "LICENSE",
+   "sha256": "cb8cd92f5bd160a307210cc1467cbbc4a0005d794ce2b429b25398f6d7838567",
+   "bytes": 1085
+  },
+  "NOTES": {
+   "path": "paper/SUBMISSION_NOTES.md",
+   "sha256": "17f94e595cd75d5b5bfe9d83db5ddeef6e91d0a2c9b1aaf4c528f52e1ec0efca",
+   "bytes": 5228
+  },
+  "OCT_ATT": {
+   "path": "results/arwlf/full-solve-n108-s0x8001/attempts.jsonl",
+   "sha256": "91d867341e20de9ffd7c795c4cb7a7e0589e10a9fff1a7d23857b9cb7a83b6aa",
+   "bytes": 20595
+  },
+  "OCT_PROV": {
+   "path": "results/arwlf/full-solve-n108-s0x8001/provenance.jsonl",
+   "sha256": "f5dfce3e5e0314c058333b120623ddb5fdf5a4c180a7ce03d203c75d160fdb86",
+   "bytes": 6834
+  },
+  "P2": {
+   "path": "results/arwlf-parallel/phase2/n108_s0x1001_phase2.jsonl",
+   "sha256": "bdf40c2a1443fbaffb091467436b4ff64d91d13915e337720ffb8f2df386bf35",
+   "bytes": 172952
+  },
+  "P2B_CHECK": {
+   "path": "results/arwlf-parallel/phase2b/pilot_cells8_check.jsonl",
+   "sha256": "16eff26e926399b6c68ade10880cb5963cd928a55053e5f51d203209f1bbc8e7",
+   "bytes": 13007
+  },
+  "P2B_DUCK": {
+   "path": "results/arwlf-parallel/phase2b/pilot_cells8.jsonl",
+   "sha256": "2e2a3c7993587eabf965c57b14272e305d26531a722b9db269900e4db370ec18",
+   "bytes": 24540
+  },
+  "P2B_README": {
+   "path": "results/arwlf-parallel/phase2b/README.md",
+   "sha256": "eac7fd14fed7f5830c7fdad867fb3cfd4fabf9e9874e73caeba24474f1c234ad",
+   "bytes": 9827
+  },
+  "P2B_ROOF": {
+   "path": "results/arwlf-parallel/phase2b/hw_roofline.jsonl",
+   "sha256": "1c148a9981083e8bf1ed1c71aa20033b04144a088c7a8b3b97f0d72e9021bccf",
+   "bytes": 17902
+  },
+  "P2B_ROOF_GUARD": {
+   "path": "results/arwlf-parallel/phase2b/bench_guard_roofline.csv",
+   "sha256": "478dc61a757a29aac1e41cb9c0f96783f2727e72e802290113a4ff463ea6dc50",
+   "bytes": 13719
+  },
+  "P2_GUARD": {
+   "path": "results/arwlf-parallel/phase2/bench_guard_phase2.csv",
+   "sha256": "6bd029dfbe3c9f9daa4bef1afaa3063b9086fd09afa943c03e99fca90beab82f",
+   "bytes": 1814131
+  },
+  "P3": {
+   "path": "results/arwlf-parallel/phase3/n108_s0x1001_phase3.jsonl",
+   "sha256": "d4f731e3337074b2a49017bbc72be6557ca457be540b8a0bee7a7127bb3d33d6",
+   "bytes": 54405
+  },
+  "P3_GUARD": {
+   "path": "results/arwlf-parallel/phase3/bench_guard_phase3.csv",
+   "sha256": "7a3d45abb3f34838b2e320ad26a5a16858c1f393bc66b7783acdaf20cd20c043",
+   "bytes": 1271898
+  },
+  "P4A_FREEZE": {
+   "path": "results/arwlf-parallel/phase4a/build_freeze.json",
+   "sha256": "3f66e352f649934955f97466db32f38f89e50028b30eb928ddb846e656842e00",
+   "bytes": 556
+  },
+  "P4A_GUARD": {
+   "path": "results/arwlf-parallel/phase4a/bench_guard_phase4a.csv",
+   "sha256": "0f327693fd5e05971529c2b011450a56356c26058c53027d99ca51c136250bdd",
+   "bytes": 987722
+  },
+  "P4A_PAR": {
+   "path": "results/arwlf-parallel/phase4a/attempts_parallel.jsonl",
+   "sha256": "604be4264b9d6a11663e109e3a0a33cb7eebe729166b2b32129788465fe2782d",
+   "bytes": 57117
+  },
+  "P4A_PROV": {
+   "path": "results/arwlf-parallel/phase4a/provenance.jsonl",
+   "sha256": "b45fcd45fedaf2df7b11f139e77ca0429fca548f8f8901516d2de6caabbba9f0",
+   "bytes": 10217
+  },
+  "P4A_SER": {
+   "path": "results/arwlf-parallel/phase4a/attempts_serial.jsonl",
+   "sha256": "41f0cca9519e3cccff4f22f1f377afbcb83a09ce573f104ca5b21ee450b81473",
+   "bytes": 1756
+  },
+  "P5_DENSE": {
+   "path": "results/arwlf-parallel/phase5/dense.jsonl",
+   "sha256": "112c58fe00fb747e2d1ab25e417b92d157c1e9137b5bf7d1284ad434a0604849",
+   "bytes": 217940
+  },
+  "P5_GUARD": {
+   "path": "results/arwlf-parallel/phase5/bench_guard_phase5.csv",
+   "sha256": "a5d47fab87e31d87ddd0c2c3f6c3f100d2a3a9035f743d0d591de5770f052413",
+   "bytes": 164091
+  },
+  "P5_MODERATE": {
+   "path": "results/arwlf-parallel/phase5/moderate.jsonl",
+   "sha256": "502a19eb5aa25bece99e0e8d77d9970106b5651c7797d1a0965d5133dcac4883",
+   "bytes": 216409
+  },
+  "P5_SKEWED": {
+   "path": "results/arwlf-parallel/phase5/skewed.jsonl",
+   "sha256": "780c156b52bcd39ea7d2a148fd30b13a52b479c9046ae1515c9d24471f470570",
+   "bytes": 216920
+  },
+  "P5_SPARSE": {
+   "path": "results/arwlf-parallel/phase5/sparse.jsonl",
+   "sha256": "2bfabdb455439cd7079d094d23b3a8b0643a56b22fb0fee5eff862d4d317b4d5",
+   "bytes": 214713
+  },
+  "PILOT": {
+   "path": "results/arwlf-parallel/pilot-n108/n108_s0x1001_pilot3.jsonl",
+   "sha256": "c6184975a4e427125776f591abcd4f86a713d8d2d2877e1145584ff4a503b136",
+   "bytes": 66040
+  },
+  "PLANS": {
+   "path": "PHASE_PLANS.txt",
+   "sha256": "73f0a0e1e479770f0e61cf889badcc0ec0023f11bc1cee5bebddff3201b9f361",
+   "bytes": 64599
+  }
+ },
+ "macros": {
+  "AbseilVersion": {
+   "value": "20250127.1",
+   "sources": [
+    "P2",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "abseil field"
+  },
+  "AnchorN": {
+   "value": "72",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Phase 1 anchor root"
+  },
+  "ArwlfRateEight": {
+   "value": "52.2",
+   "sources": [
+    "P2"
+   ],
+   "how": "ARWLF 64-cell G logical pairs / s"
+  },
+  "ArwlfRateOne": {
+   "value": "7.3",
+   "sources": [
+    "P2"
+   ],
+   "how": "ARWLF 64-cell G logical pairs / s"
+  },
+  "ArwlfRateTwentyFour": {
+   "value": "82.7",
+   "sources": [
+    "P2"
+   ],
+   "how": "ARWLF 64-cell G logical pairs / s"
+  },
+  "CapEight": {
+   "value": "7.43",
+   "sources": [
+    "P2"
+   ],
+   "how": "median over repeats: sum of thread rates / solo rate"
+  },
+  "CapEightBalance": {
+   "value": "0.95",
+   "sources": [
+    "P2"
+   ],
+   "how": "speedup / capacity, median over repeats"
+  },
+  "CapEightPRate": {
+   "value": "0.93",
+   "sources": [
+    "P2"
+   ],
+   "how": "median over repeats: mean P-thread rows/ms / solo rows/ms"
+  },
+  "CapEightSlowest": {
+   "value": "1.05",
+   "sources": [
+    "P2"
+   ],
+   "how": "slowest / mean thread wall, median"
+  },
+  "CapEightSpeedup": {
+   "value": "7.11",
+   "sources": [
+    "P2"
+   ],
+   "how": "median 1-thread wall / record wall"
+  },
+  "CapGap": {
+   "value": "12.74",
+   "sources": [
+    "P2"
+   ],
+   "how": "threads - median speedup (solo-core equivalents)"
+  },
+  "CapLossE": {
+   "value": "7.42",
+   "sources": [
+    "P2"
+   ],
+   "how": "threads x P rate / solo - capacity"
+  },
+  "CapLossImb": {
+   "value": "2.15",
+   "sources": [
+    "P2"
+   ],
+   "how": "capacity - speedup"
+  },
+  "CapLossP": {
+   "value": "3.17",
+   "sources": [
+    "P2"
+   ],
+   "how": "threads x (1 - P rate / solo rate)"
+  },
+  "CapTwentyFour": {
+   "value": "13.41",
+   "sources": [
+    "P2"
+   ],
+   "how": "median over repeats: sum of thread rates / solo rate"
+  },
+  "CapTwentyFourBalance": {
+   "value": "0.83",
+   "sources": [
+    "P2"
+   ],
+   "how": "speedup / capacity, median over repeats"
+  },
+  "CapTwentyFourERate": {
+   "value": "0.47",
+   "sources": [
+    "P2"
+   ],
+   "how": "mean E-thread rate / mean P-thread rate, median"
+  },
+  "CapTwentyFourPRate": {
+   "value": "0.87",
+   "sources": [
+    "P2"
+   ],
+   "how": "median over repeats: mean P-thread rows/ms / solo rows/ms"
+  },
+  "CapTwentyFourSlowest": {
+   "value": "1.16",
+   "sources": [
+    "P2"
+   ],
+   "how": "slowest / mean thread wall, median"
+  },
+  "CapTwentyFourSpeedup": {
+   "value": "11.26",
+   "sources": [
+    "P2"
+   ],
+   "how": "median 1-thread wall / record wall"
+  },
+  "Cells": {
+   "value": "4,096",
+   "sources": [
+    "FROZEN_MR8"
+   ],
+   "how": "families squared"
+  },
+  "ChunkBits": {
+   "value": "256",
+   "sources": [
+    "FROZEN_HPP"
+   ],
+   "how": "LeafTables word[kChunks][8] x 32 bits per chunk map"
+  },
+  "Chunks": {
+   "value": "4",
+   "sources": [
+    "FROZEN_HPP"
+   ],
+   "how": "kChunks (8-bit chunks of the 32-bit mid)"
+  },
+  "ClaimRule": {
+   "value": "2",
+   "sources": [
+    "DRIVER_HPP"
+   ],
+   "how": "kStealClaimRule"
+  },
+  "ClockCoreThirteen": {
+   "value": "4.83",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "CPU 13 clock, one core loaded (2026-12-10)"
+  },
+  "ClockCoreTwentyThree": {
+   "value": "4.31",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "CPU 23 clock, one core loaded (2026-12-10)"
+  },
+  "DispatcherGate": {
+   "value": "16",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "dispatcher packet gate, 1/x"
+  },
+  "DuckCells": {
+   "value": "8",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "sample_size"
+  },
+  "DuckCommit": {
+   "value": "f4cd8e6",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "git_commit"
+  },
+  "DuckEight": {
+   "value": "100.5",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "median join wall s, 8 threads"
+  },
+  "DuckEightProjected": {
+   "value": "107",
+   "sources": [
+    "P2",
+    "P2B_DUCK"
+   ],
+   "how": "ARWLF rate / DuckDB rate (projection)"
+  },
+  "DuckEightRate": {
+   "value": "0.489",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "G logical pairs / s"
+  },
+  "DuckEightUtil": {
+   "value": "6.88--6.92",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "process CPU / wall, min--max"
+  },
+  "DuckExact": {
+   "value": "9",
+   "sources": [
+    "P2B_CHECK"
+   ],
+   "how": "exact, no mismatches, K2 cross-check true"
+  },
+  "DuckMemMiB": {
+   "value": "13,107",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "memory limit"
+  },
+  "DuckOldCandidates": {
+   "value": "\\ensuremath{5\\times10^{15}}",
+   "sources": [
+    "P2B_README"
+   ],
+   "how": "README"
+  },
+  "DuckOne": {
+   "value": "637.8",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "median join wall s, 1 threads"
+  },
+  "DuckOneProjected": {
+   "value": "95",
+   "sources": [
+    "P2",
+    "P2B_DUCK"
+   ],
+   "how": "ARWLF rate / DuckDB rate (projection)"
+  },
+  "DuckOneRate": {
+   "value": "0.077",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "G logical pairs / s"
+  },
+  "DuckOneUtil": {
+   "value": "0.99--1.00",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "process CPU / wall, min--max"
+  },
+  "DuckPairRatio": {
+   "value": "8.0115",
+   "sources": [
+    "P2",
+    "P2B_DUCK"
+   ],
+   "how": "64-cell pairs / 8-cell pairs"
+  },
+  "DuckPairs": {
+   "value": "49,112,801,188",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "logical_pairs"
+  },
+  "DuckPairsB": {
+   "value": "49.1",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "logical_pairs / 1e9"
+  },
+  "DuckRepeats": {
+   "value": "3",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "repeats_planned"
+  },
+  "DuckRuns": {
+   "value": "9",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "records"
+  },
+  "DuckStopFirst": {
+   "value": "72",
+   "sources": [
+    "P2B_README"
+   ],
+   "how": "README"
+  },
+  "DuckStopSecond": {
+   "value": "2 h 44 min",
+   "sources": [
+    "P2B_README"
+   ],
+   "how": "README"
+  },
+  "DuckTriples": {
+   "value": "0",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "triples"
+  },
+  "DuckTwentyFour": {
+   "value": "99.9",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "median join wall s, 24 threads"
+  },
+  "DuckTwentyFourProjected": {
+   "value": "168",
+   "sources": [
+    "P2",
+    "P2B_DUCK"
+   ],
+   "how": "ARWLF rate / DuckDB rate (projection)"
+  },
+  "DuckTwentyFourRate": {
+   "value": "0.492",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "G logical pairs / s"
+  },
+  "DuckTwentyFourUtil": {
+   "value": "6.83--6.91",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "process CPU / wall, min--max"
+  },
+  "DuckVersion": {
+   "value": "2.0.1",
+   "sources": [
+    "P2B_DUCK"
+   ],
+   "how": "duckdb_version, number only"
+  },
+  "ECores": {
+   "value": "16",
+   "sources": [
+    "P2",
+    "P2B_DUCK",
+    "P3",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE",
+    "PILOT"
+   ],
+   "how": "e_processors in every record"
+  },
+  "Families": {
+   "value": "64",
+   "sources": [
+    "FROZEN_MR8"
+   ],
+   "how": "kSplitRadix = 1 << kSplitBits"
+  },
+  "FamilyBits": {
+   "value": "6",
+   "sources": [
+    "FROZEN_MR8"
+   ],
+   "how": "kSplitBits"
+  },
+  "ForeignThreshold": {
+   "value": "2",
+   "sources": [
+    "P4A_GUARD"
+   ],
+   "how": "foreign-core threshold for counting guard samples"
+  },
+  "FourAttemptLast": {
+   "value": "31",
+   "sources": [
+    "P4A_FREEZE"
+   ],
+   "how": "serial attempt index"
+  },
+  "FourAttemptZero": {
+   "value": "0",
+   "sources": [
+    "P4A_FREEZE"
+   ],
+   "how": "serial attempt index"
+  },
+  "FourAttempts": {
+   "value": "32",
+   "sources": [
+    "P4A_FREEZE"
+   ],
+   "how": "max_attempts"
+  },
+  "FourCampaignH": {
+   "value": "10.10",
+   "sources": [
+    "P4A_PROV"
+   ],
+   "how": "first start to last finish, h"
+  },
+  "FourCaptureH": {
+   "value": "1.23",
+   "sources": [
+    "P4A_PROV"
+   ],
+   "how": "sum capture_s, h"
+  },
+  "FourCaptureMean": {
+   "value": "138.6",
+   "sources": [
+    "P4A_PROV"
+   ],
+   "how": "mean capture_s"
+  },
+  "FourCaptureMinutes": {
+   "value": "2.3",
+   "sources": [
+    "P4A_PROV"
+   ],
+   "how": "mean capture minutes"
+  },
+  "FourCaptureRange": {
+   "value": "121.3--145.5",
+   "sources": [
+    "P4A_PROV"
+   ],
+   "how": "capture_s min--max"
+  },
+  "FourCaptureShare": {
+   "value": "19.0",
+   "sources": [
+    "P4A_PAR",
+    "P4A_PROV"
+   ],
+   "how": "capture share of capture + root, %"
+  },
+  "FourCommit": {
+   "value": "d6696bd",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "git_commit"
+  },
+  "FourDigestFields": {
+   "value": "14",
+   "sources": [
+    "P4A_SER"
+   ],
+   "how": "fields in the 14-field digest"
+  },
+  "FourECells": {
+   "value": "129",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "median cells per E-core worker"
+  },
+  "FourEteOctH": {
+   "value": "63.17",
+   "sources": [
+    "OCT_ATT",
+    "OCT_PROV"
+   ],
+   "how": "October capture + root, h"
+  },
+  "FourEteParH": {
+   "value": "6.49",
+   "sources": [
+    "P4A_PAR",
+    "P4A_PROV"
+   ],
+   "how": "capture + parallel root, h"
+  },
+  "FourEteRatio": {
+   "value": "9.73",
+   "sources": [
+    "OCT_ATT",
+    "OCT_PROV",
+    "P4A_PAR",
+    "P4A_PROV"
+   ],
+   "how": "ratio"
+  },
+  "FourFirstUTC": {
+   "value": "2026-12-28",
+   "sources": [
+    "P4A_PROV"
+   ],
+   "how": "start date (UTC)"
+  },
+  "FourGuardActive": {
+   "value": "2,641",
+   "sources": [
+    "P4A_GUARD"
+   ],
+   "how": "guard samples while a benchmark ran"
+  },
+  "FourGuardForeign": {
+   "value": "0.58",
+   "sources": [
+    "P4A_GUARD"
+   ],
+   "how": "median foreign cores"
+  },
+  "FourGuardOverTwo": {
+   "value": "46",
+   "sources": [
+    "P4A_GUARD"
+   ],
+   "how": "samples > FOREIGN_LIMIT foreign cores"
+  },
+  "FourLastUTC": {
+   "value": "2026-12-29",
+   "sources": [
+    "P4A_PROV"
+   ],
+   "how": "end date (UTC)"
+  },
+  "FourLoadRange": {
+   "value": "8.5--9.1",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "snapshot load s, min--max"
+  },
+  "FourN": {
+   "value": "108",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "n"
+  },
+  "FourNextStraggler": {
+   "value": "15.0",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "largest of the other attempts, %"
+  },
+  "FourOctCPU": {
+   "value": "23",
+   "sources": [
+    "OCT_ATT"
+   ],
+   "how": "October pinned_cpu"
+  },
+  "FourOctCaptureH": {
+   "value": "1.16",
+   "sources": [
+    "OCT_PROV"
+   ],
+   "how": "October sum capture_s, h"
+  },
+  "FourOctCommit": {
+   "value": "8e9fe7f",
+   "sources": [
+    "OCT_ATT"
+   ],
+   "how": "October commit"
+  },
+  "FourOctDirty": {
+   "value": "1",
+   "sources": [
+    "OCT_ATT"
+   ],
+   "how": "October dirty"
+  },
+  "FourOctFirst": {
+   "value": "2026-10-07",
+   "sources": [
+    "OCT_ATT"
+   ],
+   "how": "October first record date"
+  },
+  "FourOctMax": {
+   "value": "12,736.4",
+   "sources": [
+    "OCT_ATT"
+   ],
+   "how": "October per-attempt root max, s"
+  },
+  "FourOctMin": {
+   "value": "6,385.4",
+   "sources": [
+    "OCT_ATT"
+   ],
+   "how": "October per-attempt root min, s"
+  },
+  "FourOctOverLast": {
+   "value": "19.1",
+   "sources": [
+    "OCT_ATT",
+    "P4A_SER"
+   ],
+   "how": "October root above same-session serial, attempt 31, %"
+  },
+  "FourOctOverZero": {
+   "value": "4.1",
+   "sources": [
+    "OCT_ATT",
+    "P4A_SER"
+   ],
+   "how": "October root above same-session serial, attempt 0, %"
+  },
+  "FourOctRootShare": {
+   "value": "98.2",
+   "sources": [
+    "OCT_ATT",
+    "OCT_PROV"
+   ],
+   "how": "root share of capture + root, %"
+  },
+  "FourParLast": {
+   "value": "569.0",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "parallel root s, attempt 31"
+  },
+  "FourParMax": {
+   "value": "749.0",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "per-attempt parallel root max, s"
+  },
+  "FourParMedian": {
+   "value": "578.0",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "per-attempt parallel root median, s"
+  },
+  "FourParMin": {
+   "value": "558.7",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "per-attempt parallel root min, s"
+  },
+  "FourParZero": {
+   "value": "578.6",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "parallel root s, attempt 0"
+  },
+  "FourPeakParMiB": {
+   "value": "4,617.3",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "max peak WS"
+  },
+  "FourPeakSerMiB": {
+   "value": "3,930.2",
+   "sources": [
+    "P4A_SER"
+   ],
+   "how": "max peak WS"
+  },
+  "FourRatioRange": {
+   "value": "9.20--21.92",
+   "sources": [
+    "OCT_ATT",
+    "P4A_PAR"
+   ],
+   "how": "per-attempt October / parallel"
+  },
+  "FourResidueAttempts": {
+   "value": "17",
+   "sources": [
+    "OCT_ATT",
+    "P4A_PAR"
+   ],
+   "how": "attempts with residue-exact triples"
+  },
+  "FourResidueMax": {
+   "value": "3",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "largest residue-exact count"
+  },
+  "FourResidueTotal": {
+   "value": "23",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "sum of residue-exact counts"
+  },
+  "FourRootOctH": {
+   "value": "62.02",
+   "sources": [
+    "OCT_ATT"
+   ],
+   "how": "sum root_ms, h"
+  },
+  "FourRootParH": {
+   "value": "5.26",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "sum root_ms, h"
+  },
+  "FourRootRatio": {
+   "value": "11.79",
+   "sources": [
+    "OCT_ATT",
+    "P4A_PAR"
+   ],
+   "how": "October total / parallel total"
+  },
+  "FourSeed": {
+   "value": "0x8001",
+   "sources": [
+    "P4A_FREEZE"
+   ],
+   "how": "seed"
+  },
+  "FourSerialH": {
+   "value": "3.51",
+   "sources": [
+    "P4A_SER"
+   ],
+   "how": "serial reruns root, h"
+  },
+  "FourSerialLast": {
+   "value": "6,250.0",
+   "sources": [
+    "P4A_SER"
+   ],
+   "how": "serial root s, attempt 31"
+  },
+  "FourSerialZero": {
+   "value": "6,387.7",
+   "sources": [
+    "P4A_SER"
+   ],
+   "how": "serial root s, attempt 0"
+  },
+  "FourSpeedupLast": {
+   "value": "10.98",
+   "sources": [
+    "P4A_PAR",
+    "P4A_SER"
+   ],
+   "how": "serial / parallel, attempt 31"
+  },
+  "FourSpeedupSame": {
+   "value": "11.0",
+   "sources": [
+    "P4A_PAR",
+    "P4A_SER"
+   ],
+   "how": "mean of the two"
+  },
+  "FourSpeedupZero": {
+   "value": "11.04",
+   "sources": [
+    "P4A_PAR",
+    "P4A_SER"
+   ],
+   "how": "serial / parallel, attempt 0"
+  },
+  "FourSteals": {
+   "value": "42--71",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "steals per attempt, min--max"
+  },
+  "FourStraggleMedian": {
+   "value": "7.4",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "median over attempts, %"
+  },
+  "FourStragglerCells": {
+   "value": "86",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "cells run by the slowest worker"
+  },
+  "FourStragglerCount": {
+   "value": "3",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "attempts whose slowest worker is > 25 % above the mean"
+  },
+  "FourStragglerPct": {
+   "value": "28.2--32.8",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "slowest above mean, %"
+  },
+  "FourStragglerResidue": {
+   "value": "3, 1, 2",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "residue-exact counts of the straggler attempts"
+  },
+  "FourStragglerRoot": {
+   "value": "701.8--749.0",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "root s of the straggler attempts"
+  },
+  "FourStragglers": {
+   "value": "5, 7, 24",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "their attempt numbers"
+  },
+  "FourThreads": {
+   "value": "24",
+   "sources": [
+    "P4A_PAR"
+   ],
+   "how": "threads"
+  },
+  "FrozenFiles": {
+   "value": "29",
+   "sources": [
+    "FROZEN_SHA"
+   ],
+   "how": "lines of frozen_root_backends.sha256"
+  },
+  "Grain": {
+   "value": "1",
+   "sources": [
+    "P2",
+    "P3",
+    "P4A_PAR",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "grain"
+  },
+  "GuardInterval": {
+   "value": "6",
+   "sources": [
+    "P5_GUARD"
+   ],
+   "how": "median guard sampling interval, s"
+  },
+  "HighBitsMax": {
+   "value": "5",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "WidthMax - 64"
+  },
+  "HostCPU": {
+   "value": "Intel Core Ultra 9 275HX",
+   "sources": [
+    "P4A_FREEZE"
+   ],
+   "how": "build_freeze.json cpu, (R)/(TM) removed"
+  },
+  "IpsCommit": {
+   "value": "ef34076",
+   "sources": [
+    "P2",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "ips2ra commit, 7 hex"
+  },
+  "IpsPatch": {
+   "value": "\\texttt{ef34076-\\allowbreak{}stripe-\\allowbreak{}boundary}",
+   "sources": [
+    "P2",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "ips2ra_patch field"
+  },
+  "Lanes": {
+   "value": "16",
+   "sources": [
+    "FROZEN_HPP"
+   ],
+   "how": "kPacket (lanes per row)"
+  },
+  "LeafBits": {
+   "value": "13",
+   "sources": [
+    "FROZEN_HPP"
+   ],
+   "how": "kLeafBits"
+  },
+  "LeafTableBytes": {
+   "value": "128",
+   "sources": [
+    "FROZEN_HPP"
+   ],
+   "how": "sizeof LeafTables = kChunks x 8 x 4 bytes"
+  },
+  "Leaves": {
+   "value": "8,192",
+   "sources": [
+    "FROZEN_HPP"
+   ],
+   "how": "1 << kLeafBits"
+  },
+  "Licence": {
+   "value": "MIT",
+   "sources": [
+    "LICENSE"
+   ],
+   "how": "LICENSE first line"
+  },
+  "LogicalCPUs": {
+   "value": "24",
+   "sources": [
+    "P2",
+    "P2B_DUCK",
+    "P3",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE",
+    "PILOT"
+   ],
+   "how": "p_processors + e_processors"
+  },
+  "MainCPU": {
+   "value": "13",
+   "sources": [
+    "P2",
+    "P3",
+    "P4A_PAR",
+    "P4A_SER",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE",
+    "PILOT"
+   ],
+   "how": "main_thread_cpu / pinned_cpu in every record of Phases 1b-5"
+  },
+  "MemLimitMiB": {
+   "value": "16,384",
+   "sources": [
+    "P2",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "memory_limit_mib (process job ceiling)"
+  },
+  "MidBits": {
+   "value": "16",
+   "sources": [
+    "FROZEN_HPP"
+   ],
+   "how": "RowSweep::x_lo element width (mid & 0xFFFF lanes)"
+  },
+  "MsvcVersion": {
+   "value": "19.52",
+   "sources": [
+    "P2",
+    "P2B_DUCK",
+    "P2B_ROOF",
+    "P3",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "compiler _MSC_FULL_VER, major.minor"
+  },
+  "OneThread": {
+   "value": "1",
+   "sources": [
+    "P2"
+   ],
+   "how": "smallest thread count measured"
+  },
+  "OverflowLines": {
+   "value": "198--227",
+   "sources": [
+    "FROZEN_AVX2"
+   ],
+   "how": "comment line to the line before return tested;"
+  },
+  "PCores": {
+   "value": "8",
+   "sources": [
+    "P2",
+    "P2B_DUCK",
+    "P3",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE",
+    "PILOT"
+   ],
+   "how": "p_processors in every record"
+  },
+  "PfiveArwlfScale": {
+   "value": "8.73--9.45",
+   "sources": [
+    "P5_MODERATE",
+    "P5_SPARSE"
+   ],
+   "how": "ARWLF 1->24 digest"
+  },
+  "PfiveBaseScale": {
+   "value": "14.68--16.07",
+   "sources": [
+    "P5_MODERATE",
+    "P5_SPARSE"
+   ],
+   "how": "baselines 1->24 digest"
+  },
+  "PfiveCommit": {
+   "value": "78cbfe7",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "git_commit"
+  },
+  "PfiveDate": {
+   "value": "2026-12-31",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "date of the sweep (UTC)"
+  },
+  "PfiveDenseAbseilOne": {
+   "value": "2.78",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "abseil / ARWLF median, digest, 1 threads"
+  },
+  "PfiveDenseAbseilTwentyFour": {
+   "value": "2.44",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "abseil / ARWLF median, digest, 24 threads"
+  },
+  "PfiveDenseArwlfMerge": {
+   "value": "2.4",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "ARWLF 24-thread merge, s"
+  },
+  "PfiveDenseBlocks": {
+   "value": "0",
+   "sources": [
+    "FROZEN_HPP",
+    "FROZEN_MR8",
+    "P5_DENSE"
+   ],
+   "how": "x_mean_overflow_blocks x leaves x families"
+  },
+  "PfiveDenseCluster": {
+   "value": "27",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "cluster_bits"
+  },
+  "PfiveDenseExpected": {
+   "value": "67,108,864",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "expected random matches"
+  },
+  "PfiveDenseIpsOne": {
+   "value": "3.28",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "ips2ra / ARWLF median, digest, 1 threads"
+  },
+  "PfiveDenseIpsTwentyFour": {
+   "value": "2.45",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "ips2ra / ARWLF median, digest, 24 threads"
+  },
+  "PfiveDenseLeaves": {
+   "value": "514,879",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "y_nonempty_leaves"
+  },
+  "PfiveDenseMerge": {
+   "value": "13.3",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "baselines' 24-thread median merge_ms, s"
+  },
+  "PfiveDenseMult": {
+   "value": "2/4/3",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "largest multiplicity Q / X / Y"
+  },
+  "PfiveDenseNearMisses": {
+   "value": "6",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "near misses"
+  },
+  "PfiveDenseNs": {
+   "value": "5.90",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "ARWLF 1-thread digest ns per row"
+  },
+  "PfiveDenseOutputs": {
+   "value": "67,071,827",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "outputs (exact triples)"
+  },
+  "PfiveDensePackets": {
+   "value": "0.244",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "arwlf_packets_per_pair"
+  },
+  "PfiveDensePerPair": {
+   "value": "\\ensuremath{7.81\\times10^{-3}}",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "outputs / (|Q||X|)"
+  },
+  "PfiveDensePlanted": {
+   "value": "261",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "planted combinations incl. specials"
+  },
+  "PfiveDenseRefS": {
+   "value": "41.0",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "serial frozen reference, s"
+  },
+  "PfiveDenseRunAbseil": {
+   "value": "1.66--1.83",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "abseil/ARWLF run_ms, 1/8/24 threads"
+  },
+  "PfiveDenseRunIps": {
+   "value": "1.66--2.00",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "ips2ra/ARWLF run_ms, 1/8/24 threads"
+  },
+  "PfiveDenseSeed": {
+   "value": "0x5003",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "instance_seed"
+  },
+  "PfiveDenseSurvivors": {
+   "value": "124,093,690",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "ARWLF filter survivors per pass"
+  },
+  "PfiveDenseW": {
+   "value": "40",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "w"
+  },
+  "PfiveDenseWitnessScale": {
+   "value": "3.5--5.2",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "baseline witness speedups at 8, 24"
+  },
+  "PfiveDenseWitnesses": {
+   "value": "261",
+   "sources": [
+    "P5_DENSE"
+   ],
+   "how": "planted witnesses"
+  },
+  "PfiveExtra": {
+   "value": "27.9",
+   "sources": [
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "skewed time minus that estimate, s"
+  },
+  "PfiveGuardActive": {
+   "value": "636",
+   "sources": [
+    "P5_GUARD"
+   ],
+   "how": "samples while a benchmark ran"
+  },
+  "PfiveGuardForeign": {
+   "value": "0.62",
+   "sources": [
+    "P5_GUARD"
+   ],
+   "how": "median foreign cores"
+  },
+  "PfiveGuardOverTwo": {
+   "value": "6",
+   "sources": [
+    "P5_GUARD"
+   ],
+   "how": "samples > 2 foreign cores"
+  },
+  "PfiveLeafEntries": {
+   "value": "4",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "X entries per leaf, Phase 5"
+  },
+  "PfiveMainEst": {
+   "value": "1.96",
+   "sources": [
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "main rows x sparse ns per row, s"
+  },
+  "PfiveMeet": {
+   "value": "0.0078",
+   "sources": [
+    "FROZEN_HPP",
+    "FROZEN_MR8",
+    "P5_SKEWED"
+   ],
+   "how": "Q entries per family / leaves"
+  },
+  "PfiveMinutes": {
+   "value": "66",
+   "sources": [
+    "P5_DENSE",
+    "P5_GUARD",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "first guard sample with the benchmark to the last record, min"
+  },
+  "PfiveModerateAbseilOne": {
+   "value": "6.46",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "abseil / ARWLF median, digest, 1 threads"
+  },
+  "PfiveModerateAbseilTwentyFour": {
+   "value": "4.14",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "abseil / ARWLF median, digest, 24 threads"
+  },
+  "PfiveModerateBlocks": {
+   "value": "0",
+   "sources": [
+    "FROZEN_HPP",
+    "FROZEN_MR8",
+    "P5_MODERATE"
+   ],
+   "how": "x_mean_overflow_blocks x leaves x families"
+  },
+  "PfiveModerateExpected": {
+   "value": "262,144",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "expected random matches"
+  },
+  "PfiveModerateIpsOne": {
+   "value": "15.71",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "ips2ra / ARWLF median, digest, 1 threads"
+  },
+  "PfiveModerateIpsTwentyFour": {
+   "value": "9.24",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "ips2ra / ARWLF median, digest, 24 threads"
+  },
+  "PfiveModerateLeaves": {
+   "value": "514,511",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "y_nonempty_leaves"
+  },
+  "PfiveModerateMult": {
+   "value": "2/4/2",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "largest multiplicity Q / X / Y"
+  },
+  "PfiveModerateNearMisses": {
+   "value": "6",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "near misses"
+  },
+  "PfiveModerateOutputs": {
+   "value": "262,783",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "outputs (exact triples)"
+  },
+  "PfiveModeratePackets": {
+   "value": "0.245",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "arwlf_packets_per_pair"
+  },
+  "PfiveModeratePerPair": {
+   "value": "\\ensuremath{3.06\\times10^{-5}}",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "outputs / (|Q||X|)"
+  },
+  "PfiveModeratePlanted": {
+   "value": "261",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "planted combinations incl. specials"
+  },
+  "PfiveModerateRefS": {
+   "value": "7.4",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "serial frozen reference, s"
+  },
+  "PfiveModerateSeed": {
+   "value": "0x5002",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "instance_seed"
+  },
+  "PfiveModerateW": {
+   "value": "36",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "w"
+  },
+  "PfiveModerateWitnesses": {
+   "value": "261",
+   "sources": [
+    "P5_MODERATE"
+   ],
+   "how": "planted witnesses"
+  },
+  "PfiveNsVisit": {
+   "value": "1.46",
+   "sources": [
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "extra / visits, ns"
+  },
+  "PfivePairs": {
+   "value": "8,589,934,592",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "logical pairs per pass"
+  },
+  "PfivePlanted": {
+   "value": "256",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "paper spec planted triples"
+  },
+  "PfivePredicted": {
+   "value": "\\ensuremath{1.488\\times10^{8}}",
+   "sources": [
+    "FROZEN_HPP",
+    "FROZEN_MR8",
+    "P5_SKEWED"
+   ],
+   "how": "visits x meet"
+  },
+  "PfiveQLog": {
+   "value": "12",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "log2 q_size"
+  },
+  "PfiveQPerFamily": {
+   "value": "64",
+   "sources": [
+    "FROZEN_MR8",
+    "P5_SKEWED"
+   ],
+   "how": "|Q| / families"
+  },
+  "PfiveRecorded": {
+   "value": "148,763,729",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "rows - main_rows"
+  },
+  "PfiveRecords": {
+   "value": "216",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "records"
+  },
+  "PfiveRegimes": {
+   "value": "4",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "regimes"
+  },
+  "PfiveRepeats": {
+   "value": "3",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "repeats_planned"
+  },
+  "PfiveRowsPerRegime": {
+   "value": "54",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "records per regime"
+  },
+  "PfiveShortPass": {
+   "value": "0.39",
+   "sources": [
+    "P5_MODERATE",
+    "P5_SPARSE"
+   ],
+   "how": "longest 24-thread ARWLF digest pass, s"
+  },
+  "PfiveSkewAbseilRange": {
+   "value": "0.57--0.61",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "abseil/ARWLF skewed, all configs"
+  },
+  "PfiveSkewArwlfOne": {
+   "value": "29.83",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "ARWLF 1-thread digest median, s"
+  },
+  "PfiveSkewArwlfScale": {
+   "value": "14.80",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "ARWLF 1->24"
+  },
+  "PfiveSkewBuild": {
+   "value": "0.057",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "ARWLF 1-thread summed build, s"
+  },
+  "PfiveSkewIpsRange": {
+   "value": "0.71--0.77",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "ips2ra/ARWLF skewed, all configs"
+  },
+  "PfiveSkewMainRows": {
+   "value": "1,264,189,440",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "main_rows"
+  },
+  "PfiveSkewMax": {
+   "value": "0.77",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "largest baseline/ARWLF ratio, skewed"
+  },
+  "PfiveSkewMin": {
+   "value": "0.57",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "smallest baseline/ARWLF ratio, skewed"
+  },
+  "PfiveSkewNs": {
+   "value": "21.1",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "ARWLF 1-thread digest ns per row"
+  },
+  "PfiveSkewRows": {
+   "value": "1,412,953,169",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "rows"
+  },
+  "PfiveSkewedAbseilOne": {
+   "value": "0.57",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "abseil / ARWLF median, digest, 1 threads"
+  },
+  "PfiveSkewedAbseilOneS": {
+   "value": "17.1",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "median s"
+  },
+  "PfiveSkewedAbseilTwentyFour": {
+   "value": "0.59",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "abseil / ARWLF median, digest, 24 threads"
+  },
+  "PfiveSkewedBlocks": {
+   "value": "61,703",
+   "sources": [
+    "FROZEN_HPP",
+    "FROZEN_MR8",
+    "P5_SKEWED"
+   ],
+   "how": "x_mean_overflow_blocks x leaves x families"
+  },
+  "PfiveSkewedExpected": {
+   "value": "\\ensuremath{3.1\\times10^{-5}}",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "expected random matches"
+  },
+  "PfiveSkewedHigh": {
+   "value": "5",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "hi_bits"
+  },
+  "PfiveSkewedIpsOne": {
+   "value": "0.72",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "ips2ra / ARWLF median, digest, 1 threads"
+  },
+  "PfiveSkewedIpsOneS": {
+   "value": "21.6",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "median s"
+  },
+  "PfiveSkewedIpsTwentyFour": {
+   "value": "0.77",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "ips2ra / ARWLF median, digest, 24 threads"
+  },
+  "PfiveSkewedLeaves": {
+   "value": "308,640",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "y_nonempty_leaves"
+  },
+  "PfiveSkewedMult": {
+   "value": "4/256/256",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "largest multiplicity Q / X / Y"
+  },
+  "PfiveSkewedNearMisses": {
+   "value": "9",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "near misses"
+  },
+  "PfiveSkewedOutputs": {
+   "value": "3,345",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "outputs (exact triples)"
+  },
+  "PfiveSkewedPackets": {
+   "value": "0.161",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "arwlf_packets_per_pair"
+  },
+  "PfiveSkewedPerPair": {
+   "value": "\\ensuremath{3.89\\times10^{-7}}",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "outputs / (|Q||X|)"
+  },
+  "PfiveSkewedPlanted": {
+   "value": "264",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "planted combinations incl. specials"
+  },
+  "PfiveSkewedRefS": {
+   "value": "59.6",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "serial frozen reference, s"
+  },
+  "PfiveSkewedSeed": {
+   "value": "0x5004",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "instance_seed"
+  },
+  "PfiveSkewedSurvivors": {
+   "value": "1,453",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "ARWLF filter survivors per pass"
+  },
+  "PfiveSkewedW": {
+   "value": "69",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "w"
+  },
+  "PfiveSkewedWitnesses": {
+   "value": "3,295",
+   "sources": [
+    "P5_SKEWED"
+   ],
+   "how": "planted witnesses"
+  },
+  "PfiveSparseAbseilOne": {
+   "value": "7.18",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "abseil / ARWLF median, digest, 1 threads"
+  },
+  "PfiveSparseAbseilOneS": {
+   "value": "23.4",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "median s"
+  },
+  "PfiveSparseAbseilTwentyFour": {
+   "value": "4.27",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "abseil / ARWLF median, digest, 24 threads"
+  },
+  "PfiveSparseBlocks": {
+   "value": "0",
+   "sources": [
+    "FROZEN_HPP",
+    "FROZEN_MR8",
+    "P5_SPARSE"
+   ],
+   "how": "x_mean_overflow_blocks x leaves x families"
+  },
+  "PfiveSparseExpected": {
+   "value": "\\ensuremath{9.8\\times10^{-4}}",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "expected random matches"
+  },
+  "PfiveSparseIpsOne": {
+   "value": "17.65",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "ips2ra / ARWLF median, digest, 1 threads"
+  },
+  "PfiveSparseIpsOneS": {
+   "value": "57.6",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "median s"
+  },
+  "PfiveSparseIpsTwentyFour": {
+   "value": "10.22",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "ips2ra / ARWLF median, digest, 24 threads"
+  },
+  "PfiveSparseLeaves": {
+   "value": "514,526",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "y_nonempty_leaves"
+  },
+  "PfiveSparseMult": {
+   "value": "2/6/1",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "largest multiplicity Q / X / Y"
+  },
+  "PfiveSparseNearMisses": {
+   "value": "8",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "near misses"
+  },
+  "PfiveSparseNs": {
+   "value": "1.55",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "ARWLF 1-thread digest ns per row"
+  },
+  "PfiveSparseOutputs": {
+   "value": "300",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "outputs (exact triples)"
+  },
+  "PfiveSparsePackets": {
+   "value": "0.244",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "arwlf_packets_per_pair"
+  },
+  "PfiveSparsePerPair": {
+   "value": "\\ensuremath{3.49\\times10^{-8}}",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "outputs / (|Q||X|)"
+  },
+  "PfiveSparsePlanted": {
+   "value": "263",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "planted combinations incl. specials"
+  },
+  "PfiveSparseRefS": {
+   "value": "6.5",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "serial frozen reference, s"
+  },
+  "PfiveSparseRows": {
+   "value": "2,107,498,496",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "rows"
+  },
+  "PfiveSparseSeed": {
+   "value": "0x5001",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "instance_seed"
+  },
+  "PfiveSparseSurvivors": {
+   "value": "1,736",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "ARWLF filter survivors per pass"
+  },
+  "PfiveSparseW": {
+   "value": "64",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "w"
+  },
+  "PfiveSparseWitnesses": {
+   "value": "263",
+   "sources": [
+    "P5_SPARSE"
+   ],
+   "how": "planted witnesses"
+  },
+  "PfiveVisits": {
+   "value": "\\ensuremath{1.904\\times10^{10}}",
+   "sources": [
+    "FROZEN_HPP",
+    "FROZEN_MR8",
+    "P5_SKEWED"
+   ],
+   "how": "nonempty Y leaves x overflow blocks"
+  },
+  "PfiveWinAbseilOne": {
+   "value": "2.78--7.18",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "abseil/ARWLF over winning regimes, digest, 1"
+  },
+  "PfiveWinAbseilTwentyFour": {
+   "value": "2.44--4.27",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "abseil/ARWLF over winning regimes, digest, 24"
+  },
+  "PfiveWinIpsOne": {
+   "value": "3.28--17.65",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "ips2ra/ARWLF over winning regimes, digest, 1"
+  },
+  "PfiveWinIpsTwentyFour": {
+   "value": "2.45--10.22",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "ips2ra/ARWLF over winning regimes, digest, 24"
+  },
+  "PfiveWinMax": {
+   "value": "17.65",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "largest baseline/ARWLF ratio in winning regimes"
+  },
+  "PfiveWinMin": {
+   "value": "1.98",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "smallest baseline/ARWLF ratio in winning regimes"
+  },
+  "PfiveWins": {
+   "value": "3",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "regimes where ARWLF wins every comparison"
+  },
+  "PfiveXLog": {
+   "value": "21",
+   "sources": [
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "log2 x_size"
+  },
+  "PilotAltBatches": {
+   "value": "16",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "steal_batches of the steal:24:all:1:16 configuration"
+  },
+  "PilotCommit": {
+   "value": "2681f68",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "git_commit"
+  },
+  "PilotDirty": {
+   "value": "1",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "git_dirty_at_configure"
+  },
+  "PilotDynamicGrain": {
+   "value": "4",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "grain of the dynamic:24:all:4 configuration"
+  },
+  "PilotEGHz": {
+   "value": "3.9--4.4",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Pilot 3 guard: E-core mean clock, 24 threads"
+  },
+  "PilotFans": {
+   "value": "35--38",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Pilot 3 host note"
+  },
+  "PilotPGHz": {
+   "value": "3.9--4.3",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Pilot 3 guard: P-core mean clock, 24 threads"
+  },
+  "PilotPackageC": {
+   "value": "96--99",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Pilot 3 host note"
+  },
+  "PilotPeakMiB": {
+   "value": "1,844",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "max peak_ws_sampled_mib, 24 threads"
+  },
+  "PilotPeakPct": {
+   "value": "5.7",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "peak / physical_ram_mib"
+  },
+  "PilotRamThreshold": {
+   "value": "75",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "decision rule"
+  },
+  "PilotRecords": {
+   "value": "28",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "records"
+  },
+  "PilotRepeats": {
+   "value": "2",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "records per configuration and pass"
+  },
+  "PilotSerial": {
+   "value": "3,413.5--3,440.3",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "frozen serial wall s, both passes, min--max"
+  },
+  "PilotShareMax": {
+   "value": "0.044",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "max over parallel records of 100 sum_build_ms / sum_thread_ms"
+  },
+  "PilotShareSteal": {
+   "value": "0.036--0.038",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "steal:24:all build share, min--max"
+  },
+  "PilotShareThreshold": {
+   "value": "5",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "decision rule"
+  },
+  "PilotSoloGHz": {
+   "value": "5.15",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Pilot 3 guard: CPU 13 serial"
+  },
+  "PilotSourceCommits": {
+   "value": "f72d54c/6c37b8e",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Pilot 3 caveat in PHASE_PLANS.txt"
+  },
+  "PilotStaticDigest": {
+   "value": "8.9--9.0",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "static:24:all digest speedup min--max"
+  },
+  "PilotStaticWitness": {
+   "value": "5.5",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "static:24:all witness speedup min--max"
+  },
+  "PilotStaticWitnessSlow": {
+   "value": "97.6--98.9",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "static witness slowest above mean, %"
+  },
+  "PilotStealDigest": {
+   "value": "10.8--11.5",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "steal:24:all digest speedup min--max"
+  },
+  "PilotSteals": {
+   "value": "65--74",
+   "sources": [
+    "PILOT"
+   ],
+   "how": "steals per steal:24:all run"
+  },
+  "PthreeAcOff": {
+   "value": "5",
+   "sources": [
+    "P3_GUARD"
+   ],
+   "how": "guard samples with on_ac != 1"
+  },
+  "PthreeCommit": {
+   "value": "4bd5ad1",
+   "sources": [
+    "P3"
+   ],
+   "how": "git_commit"
+  },
+  "PthreeConfigs": {
+   "value": "9",
+   "sources": [
+    "P3"
+   ],
+   "how": "configurations"
+  },
+  "PthreeEight": {
+   "value": "505.6",
+   "sources": [
+    "P3"
+   ],
+   "how": "median wall, steal:8:p"
+  },
+  "PthreeEightEff": {
+   "value": "0.85",
+   "sources": [
+    "P3"
+   ],
+   "how": "speedup / threads, steal:8:p"
+  },
+  "PthreeEightRange": {
+   "value": "494.3--508.4",
+   "sources": [
+    "P3"
+   ],
+   "how": "min--max wall, steal:8:p"
+  },
+  "PthreeEightSpeedup": {
+   "value": "6.77",
+   "sources": [
+    "P3"
+   ],
+   "how": "serial median / steal:8:p median"
+  },
+  "PthreeFirst": {
+   "value": "2026-12-13",
+   "sources": [
+    "P3"
+   ],
+   "how": "first record date (UTC)"
+  },
+  "PthreeFour": {
+   "value": "948.2",
+   "sources": [
+    "P3"
+   ],
+   "how": "median wall, steal:4:p"
+  },
+  "PthreeFourEff": {
+   "value": "0.90",
+   "sources": [
+    "P3"
+   ],
+   "how": "speedup / threads, steal:4:p"
+  },
+  "PthreeFourRange": {
+   "value": "933.9--960.6",
+   "sources": [
+    "P3"
+   ],
+   "how": "min--max wall, steal:4:p"
+  },
+  "PthreeFourSpeedup": {
+   "value": "3.61",
+   "sources": [
+    "P3"
+   ],
+   "how": "serial median / steal:4:p median"
+  },
+  "PthreeLast": {
+   "value": "2026-12-14",
+   "sources": [
+    "P3"
+   ],
+   "how": "last record date (UTC)"
+  },
+  "PthreeMaxSpread": {
+   "value": "8.4",
+   "sources": [
+    "P3"
+   ],
+   "how": "(max - min) / median, largest configuration"
+  },
+  "PthreeMaxSpreadThreads": {
+   "value": "16",
+   "sources": [
+    "P3"
+   ],
+   "how": "threads of that configuration"
+  },
+  "PthreeOne": {
+   "value": "3,413.9",
+   "sources": [
+    "P3"
+   ],
+   "how": "median wall, steal:1:p"
+  },
+  "PthreeOneEff": {
+   "value": "1.00",
+   "sources": [
+    "P3"
+   ],
+   "how": "speedup / threads, steal:1:p"
+  },
+  "PthreeOneRange": {
+   "value": "3,410.0--3,415.0",
+   "sources": [
+    "P3"
+   ],
+   "how": "min--max wall, steal:1:p"
+  },
+  "PthreeOneSpeedup": {
+   "value": "1.00",
+   "sources": [
+    "P3"
+   ],
+   "how": "serial median / steal:1:p median"
+  },
+  "PthreeRecords": {
+   "value": "27",
+   "sources": [
+    "P3"
+   ],
+   "how": "records"
+  },
+  "PthreeRepeats": {
+   "value": "3",
+   "sources": [
+    "P3"
+   ],
+   "how": "records per configuration"
+  },
+  "PthreeRows": {
+   "value": "2,252,127,651,586",
+   "sources": [
+    "P3"
+   ],
+   "how": "AVX2 rows, equal in every record"
+  },
+  "PthreeSerial": {
+   "value": "3,420.8",
+   "sources": [
+    "P3"
+   ],
+   "how": "median serial wall_ms / 1000"
+  },
+  "PthreeSerialRange": {
+   "value": "3,418.5--3,421.6",
+   "sources": [
+    "P3"
+   ],
+   "how": "serial min--max"
+  },
+  "PthreeSixteen": {
+   "value": "380.7",
+   "sources": [
+    "P3"
+   ],
+   "how": "median wall, steal:16:all"
+  },
+  "PthreeSixteenEff": {
+   "value": "0.56",
+   "sources": [
+    "P3"
+   ],
+   "how": "speedup / threads, steal:16:all"
+  },
+  "PthreeSixteenRange": {
+   "value": "357.5--389.6",
+   "sources": [
+    "P3"
+   ],
+   "how": "min--max wall, steal:16:all"
+  },
+  "PthreeSixteenSpeedup": {
+   "value": "8.99",
+   "sources": [
+    "P3"
+   ],
+   "how": "serial median / steal:16:all median"
+  },
+  "PthreeTwelve": {
+   "value": "446.3",
+   "sources": [
+    "P3"
+   ],
+   "how": "median wall, steal:12:all"
+  },
+  "PthreeTwelveEff": {
+   "value": "0.64",
+   "sources": [
+    "P3"
+   ],
+   "how": "speedup / threads, steal:12:all"
+  },
+  "PthreeTwelveRange": {
+   "value": "432.2--459.7",
+   "sources": [
+    "P3"
+   ],
+   "how": "min--max wall, steal:12:all"
+  },
+  "PthreeTwelveSpeedup": {
+   "value": "7.66",
+   "sources": [
+    "P3"
+   ],
+   "how": "serial median / steal:12:all median"
+  },
+  "PthreeTwenty": {
+   "value": "333.6",
+   "sources": [
+    "P3"
+   ],
+   "how": "median wall, steal:20:all"
+  },
+  "PthreeTwentyEff": {
+   "value": "0.51",
+   "sources": [
+    "P3"
+   ],
+   "how": "speedup / threads, steal:20:all"
+  },
+  "PthreeTwentyFour": {
+   "value": "290.2",
+   "sources": [
+    "P3"
+   ],
+   "how": "median wall, steal:24:all"
+  },
+  "PthreeTwentyFourEff": {
+   "value": "0.49",
+   "sources": [
+    "P3"
+   ],
+   "how": "speedup / threads, steal:24:all"
+  },
+  "PthreeTwentyFourRange": {
+   "value": "285.8--299.7",
+   "sources": [
+    "P3"
+   ],
+   "how": "min--max wall, steal:24:all"
+  },
+  "PthreeTwentyFourSpeedup": {
+   "value": "11.79",
+   "sources": [
+    "P3"
+   ],
+   "how": "serial median / steal:24:all median"
+  },
+  "PthreeTwentyRange": {
+   "value": "333.0--354.8",
+   "sources": [
+    "P3"
+   ],
+   "how": "min--max wall, steal:20:all"
+  },
+  "PthreeTwentySpeedup": {
+   "value": "10.25",
+   "sources": [
+    "P3"
+   ],
+   "how": "serial median / steal:20:all median"
+  },
+  "PthreeTwo": {
+   "value": "1,835.3",
+   "sources": [
+    "P3"
+   ],
+   "how": "median wall, steal:2:p"
+  },
+  "PthreeTwoEff": {
+   "value": "0.93",
+   "sources": [
+    "P3"
+   ],
+   "how": "speedup / threads, steal:2:p"
+  },
+  "PthreeTwoRange": {
+   "value": "1,811.6--1,862.9",
+   "sources": [
+    "P3"
+   ],
+   "how": "min--max wall, steal:2:p"
+  },
+  "PthreeTwoSpeedup": {
+   "value": "1.86",
+   "sources": [
+    "P3"
+   ],
+   "how": "serial median / steal:2:p median"
+  },
+  "PtwoAbseilEight": {
+   "value": "499.8",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, abseil 8 threads"
+  },
+  "PtwoAbseilOne": {
+   "value": "3,147.9",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, abseil 1 threads"
+  },
+  "PtwoAbseilRatioEight": {
+   "value": "66.3",
+   "sources": [
+    "P2"
+   ],
+   "how": "median abseil / median ARWLF, 8 threads"
+  },
+  "PtwoAbseilRatioOne": {
+   "value": "58.7",
+   "sources": [
+    "P2"
+   ],
+   "how": "median abseil / median ARWLF, 1 threads"
+  },
+  "PtwoAbseilRatioTwentyFour": {
+   "value": "49.6",
+   "sources": [
+    "P2"
+   ],
+   "how": "median abseil / median ARWLF, 24 threads"
+  },
+  "PtwoAbseilSpeedupEight": {
+   "value": "6.30",
+   "sources": [
+    "P2"
+   ],
+   "how": "abseil 1-thread / 8-thread"
+  },
+  "PtwoAbseilSpeedupTwentyFour": {
+   "value": "13.34",
+   "sources": [
+    "P2"
+   ],
+   "how": "abseil 1-thread / 24-thread"
+  },
+  "PtwoAbseilTwentyFour": {
+   "value": "235.9",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, abseil 24 threads"
+  },
+  "PtwoArwlfEight": {
+   "value": "7.5",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, arwlf 8 threads"
+  },
+  "PtwoArwlfOne": {
+   "value": "53.6",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, arwlf 1 threads"
+  },
+  "PtwoArwlfSpeedupEight": {
+   "value": "7.11",
+   "sources": [
+    "P2"
+   ],
+   "how": "arwlf 1-thread / 8-thread"
+  },
+  "PtwoArwlfSpeedupTwentyFour": {
+   "value": "11.26",
+   "sources": [
+    "P2"
+   ],
+   "how": "arwlf 1-thread / 24-thread"
+  },
+  "PtwoArwlfTwentyFour": {
+   "value": "4.8",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, arwlf 24 threads"
+  },
+  "PtwoCells": {
+   "value": "64",
+   "sources": [
+    "P2"
+   ],
+   "how": "cells per record"
+  },
+  "PtwoCommit": {
+   "value": "72e9d98",
+   "sources": [
+    "P2"
+   ],
+   "how": "git_commit"
+  },
+  "PtwoConsistency": {
+   "value": "0.5",
+   "sources": [
+    "P2",
+    "P3"
+   ],
+   "how": "relative gap, %"
+  },
+  "PtwoCostRatio": {
+   "value": "0.99989",
+   "sources": [
+    "P2"
+   ],
+   "how": "sample_mean_cost / whole_mean_cost"
+  },
+  "PtwoGuardActive": {
+   "value": "8,279",
+   "sources": [
+    "P2_GUARD"
+   ],
+   "how": "guard samples while the benchmark ran"
+  },
+  "PtwoGuardForeign": {
+   "value": "1.17",
+   "sources": [
+    "P2_GUARD"
+   ],
+   "how": "median foreign CPU cores"
+  },
+  "PtwoGuardOverTwo": {
+   "value": "4.0",
+   "sources": [
+    "P2_GUARD"
+   ],
+   "how": "% samples > 2 foreign cores"
+  },
+  "PtwoHashEight": {
+   "value": "679.5",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, hash 8 threads"
+  },
+  "PtwoHashOne": {
+   "value": "4,223.7",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, hash 1 threads"
+  },
+  "PtwoHashRatioEight": {
+   "value": "90.1",
+   "sources": [
+    "P2"
+   ],
+   "how": "median hash / median ARWLF, 8 threads"
+  },
+  "PtwoHashRatioOne": {
+   "value": "78.8",
+   "sources": [
+    "P2"
+   ],
+   "how": "median hash / median ARWLF, 1 threads"
+  },
+  "PtwoHashRatioTwentyFour": {
+   "value": "104.6",
+   "sources": [
+    "P2"
+   ],
+   "how": "median hash / median ARWLF, 24 threads"
+  },
+  "PtwoHashSpeedupEight": {
+   "value": "6.22",
+   "sources": [
+    "P2"
+   ],
+   "how": "hash 1-thread / 8-thread"
+  },
+  "PtwoHashSpeedupTwentyFour": {
+   "value": "8.49",
+   "sources": [
+    "P2"
+   ],
+   "how": "hash 1-thread / 24-thread"
+  },
+  "PtwoHashTwentyFour": {
+   "value": "497.7",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, hash 24 threads"
+  },
+  "PtwoIpsEight": {
+   "value": "401.6",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, ips2ra 8 threads"
+  },
+  "PtwoIpsOne": {
+   "value": "2,560.6",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, ips2ra 1 threads"
+  },
+  "PtwoIpsRatioEight": {
+   "value": "53.3",
+   "sources": [
+    "P2"
+   ],
+   "how": "median ips2ra / median ARWLF, 8 threads"
+  },
+  "PtwoIpsRatioOne": {
+   "value": "47.8",
+   "sources": [
+    "P2"
+   ],
+   "how": "median ips2ra / median ARWLF, 1 threads"
+  },
+  "PtwoIpsRatioTwentyFour": {
+   "value": "37.3",
+   "sources": [
+    "P2"
+   ],
+   "how": "median ips2ra / median ARWLF, 24 threads"
+  },
+  "PtwoIpsSpeedupEight": {
+   "value": "6.38",
+   "sources": [
+    "P2"
+   ],
+   "how": "ips2ra 1-thread / 8-thread"
+  },
+  "PtwoIpsSpeedupTwentyFour": {
+   "value": "14.43",
+   "sources": [
+    "P2"
+   ],
+   "how": "ips2ra 1-thread / 24-thread"
+  },
+  "PtwoIpsTwentyFour": {
+   "value": "177.4",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, ips2ra 24 threads"
+  },
+  "PtwoKtwoEight": {
+   "value": "684.3",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, k2 8 threads"
+  },
+  "PtwoKtwoOne": {
+   "value": "3,269.4",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, k2 1 threads"
+  },
+  "PtwoKtwoRatioEight": {
+   "value": "90.8",
+   "sources": [
+    "P2"
+   ],
+   "how": "median k2 / median ARWLF, 8 threads"
+  },
+  "PtwoKtwoRatioOne": {
+   "value": "61.0",
+   "sources": [
+    "P2"
+   ],
+   "how": "median k2 / median ARWLF, 1 threads"
+  },
+  "PtwoKtwoRatioTwentyFour": {
+   "value": "51.2",
+   "sources": [
+    "P2"
+   ],
+   "how": "median k2 / median ARWLF, 24 threads"
+  },
+  "PtwoKtwoSpeedupEight": {
+   "value": "4.78",
+   "sources": [
+    "P2"
+   ],
+   "how": "k2 1-thread / 8-thread"
+  },
+  "PtwoKtwoSpeedupTwentyFour": {
+   "value": "13.42",
+   "sources": [
+    "P2"
+   ],
+   "how": "k2 1-thread / 24-thread"
+  },
+  "PtwoKtwoTwentyFour": {
+   "value": "243.6",
+   "sources": [
+    "P2"
+   ],
+   "how": "median wall s, k2 24 threads"
+  },
+  "PtwoMaxSpread": {
+   "value": "8.2",
+   "sources": [
+    "P2"
+   ],
+   "how": "largest (max-min)/median"
+  },
+  "PtwoMethods": {
+   "value": "5",
+   "sources": [
+    "P2"
+   ],
+   "how": "methods"
+  },
+  "PtwoPairs": {
+   "value": "393,469,505,453",
+   "sources": [
+    "P2"
+   ],
+   "how": "logical_pairs"
+  },
+  "PtwoRecords": {
+   "value": "45",
+   "sources": [
+    "P2"
+   ],
+   "how": "records"
+  },
+  "PtwoRepeats": {
+   "value": "3",
+   "sources": [
+    "P2"
+   ],
+   "how": "records per method and thread count"
+  },
+  "PtwoResidue": {
+   "value": "0",
+   "sources": [
+    "P2"
+   ],
+   "how": "residue_exact"
+  },
+  "PtwoSampleRule": {
+   "value": "\\texttt{splitmix64\\_\\allowbreak{}block8\\_\\allowbreak{}v1}",
+   "sources": [
+    "P2"
+   ],
+   "how": "sample_rule"
+  },
+  "PtwoSampleSeed": {
+   "value": "0x20261213",
+   "sources": [
+    "P2"
+   ],
+   "how": "sample_seed"
+  },
+  "PtwoScaledPthree": {
+   "value": "53.3",
+   "sources": [
+    "FROZEN_MR8",
+    "P2",
+    "P3"
+   ],
+   "how": "Phase 3 steal:1:p median x 64/4096"
+  },
+  "RamMiB": {
+   "value": "32,213",
+   "sources": [
+    "P2",
+    "P2B_DUCK",
+    "P2B_ROOF",
+    "P3",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE",
+    "PILOT"
+   ],
+   "how": "physical_ram_mib in every record"
+  },
+  "RangeWordBits": {
+   "value": "64",
+   "sources": [
+    "DRIVER_HPP"
+   ],
+   "how": "Steal range word width"
+  },
+  "ReplayPieces": {
+   "value": "8",
+   "sources": [
+    "DRIVER_HPP"
+   ],
+   "how": "kReplayPieces"
+  },
+  "RoofAddEight": {
+   "value": "49.5",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "median add, 8 threads"
+  },
+  "RoofAddOne": {
+   "value": "23.5",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "median add, 1 threads"
+  },
+  "RoofAddTwentyFour": {
+   "value": "53.0",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "median add, 24 threads"
+  },
+  "RoofAluEight": {
+   "value": "221.8",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "median alu, 8 threads"
+  },
+  "RoofAluOne": {
+   "value": "29.3",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "median alu, 1 threads"
+  },
+  "RoofAluScale": {
+   "value": "16.16",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "alu 24 / alu 1"
+  },
+  "RoofAluScaleEight": {
+   "value": "7.57",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "alu 8 / 1"
+  },
+  "RoofAluTwentyFour": {
+   "value": "473.3",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "median alu, 24 threads"
+  },
+  "RoofArrayMiB": {
+   "value": "512",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "array_mib"
+  },
+  "RoofCommit": {
+   "value": "f4cd8e6",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "git_commit"
+  },
+  "RoofCopyEight": {
+   "value": "42.1",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "median copy, 8 threads"
+  },
+  "RoofCopyOne": {
+   "value": "20.8",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "median copy, 1 threads"
+  },
+  "RoofCopyTwentyFour": {
+   "value": "44.1",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "median copy, 24 threads"
+  },
+  "RoofForeignMax": {
+   "value": "3.6",
+   "sources": [
+    "P2B_ROOF_GUARD"
+   ],
+   "how": "max foreign cores while it ran"
+  },
+  "RoofForeignMean": {
+   "value": "1.81",
+   "sources": [
+    "P2B_ROOF_GUARD"
+   ],
+   "how": "mean foreign cores while it ran"
+  },
+  "RoofLaneBits": {
+   "value": "64",
+   "sources": [
+    "P2B_README"
+   ],
+   "how": "alu lane width"
+  },
+  "RoofPassFraction": {
+   "value": "\\ensuremath{3.2\\times10^{-5}}",
+   "sources": [
+    "P2B_README",
+    "P2B_ROOF",
+    "P3"
+   ],
+   "how": "pass / ARWLF 24-thread time"
+  },
+  "RoofPassOne": {
+   "value": "34.0",
+   "sources": [
+    "P2B_README",
+    "P2B_ROOF"
+   ],
+   "how": "snapshot bytes / 1-thread read, ms"
+  },
+  "RoofPassTwentyFour": {
+   "value": "9.2",
+   "sources": [
+    "P2B_README",
+    "P2B_ROOF"
+   ],
+   "how": "snapshot bytes / 24-thread read, ms"
+  },
+  "RoofReadEight": {
+   "value": "82.0",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "median read, 8 threads"
+  },
+  "RoofReadOne": {
+   "value": "24.6",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "median read, 1 threads"
+  },
+  "RoofReadScale": {
+   "value": "3.70",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "read 24 / 1"
+  },
+  "RoofReadTwentyFour": {
+   "value": "91.2",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "median read, 24 threads"
+  },
+  "RoofWindowMs": {
+   "value": "1,000",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "window_ms"
+  },
+  "RoofWindows": {
+   "value": "7",
+   "sources": [
+    "P2B_ROOF"
+   ],
+   "how": "timed windows"
+  },
+  "SnapshotBytes": {
+   "value": "837,470,872",
+   "sources": [
+    "P2B_README"
+   ],
+   "how": "snapshot file size, README"
+  },
+  "StealBatches": {
+   "value": "8",
+   "sources": [
+    "P2",
+    "P3",
+    "P4A_PAR",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "steal_batches"
+  },
+  "TbbVersion": {
+   "value": "2021.12.0",
+   "sources": [
+    "P2",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "onetbb"
+  },
+  "TerLeafEntries": {
+   "value": "13",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "X entries per leaf on the TER sample"
+  },
+  "TerResidual": {
+   "value": "58",
+   "sources": [
+    "P3"
+   ],
+   "how": "residual bits W"
+  },
+  "TerRone": {
+   "value": "39",
+   "sources": [
+    "P3"
+   ],
+   "how": "inherited modulus exponent r1 = n - w"
+  },
+  "TerRoot": {
+   "value": "\\texttt{n108\\_\\allowbreak{}s0x1001\\_\\allowbreak{}a0}",
+   "sources": [
+    "P3"
+   ],
+   "how": "root snapshot name"
+  },
+  "TerW": {
+   "value": "69",
+   "sources": [
+    "P3"
+   ],
+   "how": "quotient width w of the n=108 root (record field Q)"
+  },
+  "TestDriverAnchor": {
+   "value": "943",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Phase 1 close-out, n=72 anchor"
+  },
+  "TestDriverSynthetic": {
+   "value": "16,786",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Phase 1 close-out, synthetic suite"
+  },
+  "TestGenerality": {
+   "value": "393",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Phase 5 oracle suite"
+  },
+  "TestSolve": {
+   "value": "1022",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Phase 4a solve tests"
+  },
+  "TopoLone": {
+   "value": "3",
+   "sources": [
+    "AGENTS"
+   ],
+   "how": "AGENTS.md implemented topology"
+  },
+  "TopoLthree": {
+   "value": "18",
+   "sources": [
+    "AGENTS"
+   ],
+   "how": "AGENTS.md implemented topology"
+  },
+  "TopoLtwo": {
+   "value": "9",
+   "sources": [
+    "AGENTS"
+   ],
+   "how": "AGENTS.md implemented topology"
+  },
+  "TopoLzero": {
+   "value": "1",
+   "sources": [
+    "AGENTS"
+   ],
+   "how": "AGENTS.md implemented topology"
+  },
+  "WidthMax": {
+   "value": "69",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Phase 5 supported widths"
+  },
+  "WidthMin": {
+   "value": "35",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "Phase 5 supported widths"
+  },
+  "WordBits": {
+   "value": "64",
+   "sources": [
+    "PLANS"
+   ],
+   "how": "key word width in W = min(w, 64) - 6"
+  },
+  "WsSampleMs": {
+   "value": "10",
+   "sources": [
+    "P2",
+    "P5_DENSE",
+    "P5_MODERATE",
+    "P5_SKEWED",
+    "P5_SPARSE"
+   ],
+   "how": "working-set sampling"
+  },
+  "YTableMiB": {
+   "value": "1",
+   "sources": [
+    "FROZEN_HPP"
+   ],
+   "how": "leaves x sizeof LeafTables / 2^20"
+  },
+  "ZenodoConcept": {
+   "value": "10.5281/zenodo.23353465",
+   "sources": [
+    "NOTES"
+   ],
+   "how": "Zenodo concept DOI"
+  },
+  "ZenodoPrevious": {
+   "value": "10.5281/zenodo.23353466",
+   "sources": [
+    "NOTES"
+   ],
+   "how": "previous Zenodo version DOI"
+  }
+ }
+}

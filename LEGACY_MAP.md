@@ -304,6 +304,7 @@ tag `pre-cleanup-3eaad92`.
 | `README.md`, `SUBMISSION_NOTES.md`, `REVIEW_TRIAGE_2026-10-09.md` | LIVE | Build instructions, author items, review triage. |
 | `runs/` | PAPER | Scripts that produced the hash-join, ASan and design-B records (T19). |
 | `ARWLF_Naman_PM.pdf`, `.pdf.txt`, `manuscript.tex`, `ARWLF_submission_sources.zip`, `SHA256SUMS.txt`, `release_manifest.json`, `compile.ps1`, `render_word.ps1`, `validate_article.py`, `package_release.py` | STALE ARTIFACT / HISTORICAL pipeline | The 4-Oct PDF/TeX package and the scripts that built it (T1, T2). `package_release.py` reads about 15 files under `qa/` and `working/`. |
+| `jpdc/` | LIVE | The JPDC manuscript package (Phase 6): `manuscript_jpdc.tex` and PDF, generated numbers, tables and figures (`build_jpdc_artifacts.py`), `audit_jpdc.py`, highlights, cover letter and the Zenodo checklist (`jpdc/README.md`). Not submitted. |
 | `qa/`, `working/` | LOCAL (git-ignored) | Render QA and scratch. The one tracked exception is the preservation inventory `qa/continuation-20261009/protected_files_before.json`. Default `validate_docx_only.py` requires local preservation and page metadata; `--portable` validates distributable article inputs. `working/results_review.json` is needed only to re-freeze historical inputs; normal reproduction reads `data/`. |
 
 ### 4.11 Everything else
@@ -318,4 +319,4 @@ tag `pre-cleanup-3eaad92`.
 | `graphify-out/`, `.gstack/`, `.cmem-projects/`, `.superpowers/`, `.claude/` | git-ignored | Tool state. |
 | `.attic/` | SCRATCH | Old root notes, the Stage C agent ledger, a chat transcript, the previous `.gitignore`. Safe to delete. |
 
-**Protected files.** `paper/validate_docx_only.py` hashes 42 PDF and TeX files at fixed paths (list: `paper/qa/continuation-20261009/protected_files_before.json`), including the root `tiling_implementation_idea.pdf` and the PDFs in `Research papers/`, and fails if any is changed, moved or added. Do not move or rename any `.pdf` or `.tex` file.
+**Protected files.** `paper/validate_docx_only.py` hashes 42 PDF and TeX files at fixed paths (list: `paper/qa/continuation-20261009/protected_files_before.json`), including the root `tiling_implementation_idea.pdf` and the PDFs in `Research papers/`, and fails if any is changed, moved or added. Do not move or rename any `.pdf` or `.tex` file. Since 2026-12-31 the strict mode lists the new files under `paper/jpdc/` as added; the 42 protected files are unchanged (`paper/jpdc/audit_jpdc.py` checks their hashes).

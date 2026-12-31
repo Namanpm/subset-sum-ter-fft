@@ -1,0 +1,11 @@
+# LaTeX build by-products (manuscript_jpdc.pdf itself is kept)
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.spl
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz

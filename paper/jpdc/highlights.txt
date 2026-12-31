@@ -1,0 +1,5 @@
+- Exact parallel three-list modular join: 11.79x on 24 hybrid P/E cores
+- At 24 threads: 37.3x faster than IPS2Ra, 49.6x faster than Abseil
+- Root time of a 32-attempt n=108 solve: 62.02 h to 5.26 h; 11.0x same-session
+- Wins 3 of 4 non-TER join regimes; loses key skew, traced to one loop
+- All numbers generated from the recorded runs and checked by an audit script
