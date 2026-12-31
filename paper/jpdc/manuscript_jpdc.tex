@@ -18,7 +18,7 @@
 % Author-supplied metadata (not measurements).
 \newcommand{\OrcidNote}{ORCID: \url{https://orcid.org/0009-0003-6564-0033}}
 \newcommand{\RepoLink}{\url{https://github.com/Namanpm/subset-sum-ter-fft}}
-\newcommand{\ZenodoLink}{\url{https://doi.org/10.5281/zenodo.XXXXXXXX}}% paste the reserved new-version DOI
+\newcommand{\ZenodoLink}{\url{https://doi.org/10.5281/zenodo.25841942}}% reserved new-version DOI
 \newcommand{\ipsra}{IPS\textsuperscript{2}Ra}
 \newcommand{\xt}{\ensuremath{\times}}
 \setlength{\emergencystretch}{3em}
@@ -210,7 +210,7 @@ Table~\ref{tab:runs} lists the experiments. (i) The complete TER root \TerRoot{}
 
 \subsection{Use of AI tools in the research process}
 
-Parts of the implementation, the tests, code reviews and the analysis scripts were written with AI coding agents under my direction: Claude Code (Anthropic; models including Claude Opus~5.5) and Codex (OpenAI). The serial kernel, all timed results and all correctness checks come from compiled code and recorded runs. Correctness rests on independent oracles and per-record checks, not on any assistant's statements. The scripts that turn records into this paper's numbers are part of the reproducibility package.
+Parts of the implementation, the tests, code reviews and the analysis scripts were written with AI coding agents under my direction: Claude Code (Anthropic; models including Claude Opus~5.5) and Codex (OpenAI; GPT~6.3 Astra). The serial kernel, all timed results and all correctness checks come from compiled code and recorded runs. Correctness rests on independent oracles and per-record checks, not on any assistant's statements. The scripts that turn records into this paper's numbers are part of the reproducibility package.
 
 \section{Results}\label{sec:results}
 
@@ -383,7 +383,7 @@ This research did not receive any specific grant from funding agencies in the pu
 The source code, including the frozen kernel, the parallel driver, the harnesses and the tests, and every result file used in this paper (JSONL records, guard logs and READMEs) are available at \RepoLink{} under the \Licence{} licence. They are archived at \ZenodoLink{} (concept DOI \texttt{\ZenodoConcept}). The scripts \nolinkurl{paper/jpdc/build_jpdc_artifacts.py} and \nolinkurl{paper/jpdc/audit_jpdc.py} regenerate every number, table and figure and check the manuscript against the records. The root snapshots are not archived because of their size; they are regenerated from their seeds, and their SHA-256 values are recorded.
 
 \section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
-During the preparation of this work the author used Claude Code (Anthropic; Claude Opus~5.5) and Codex (OpenAI) in order to draft and edit text, to write the scripts that generate the figures and tables from the recorded results, and to check the stated numbers against those results. After using these tools, the author reviewed and edited the content as needed and takes full responsibility for the content of the publication.
+During the preparation of this work the author used Claude Code (Anthropic; Claude Opus~5.5) and Codex (OpenAI; GPT~6.3 Astra) in order to draft and edit text, to write the scripts that generate the figures and tables from the recorded results, and to check the stated numbers against those results. After using these tools, the author reviewed and edited the content as needed and takes full responsibility for the content of the publication.
 
 \bibliographystyle{elsarticle-num}
 \bibliography{references_jpdc}

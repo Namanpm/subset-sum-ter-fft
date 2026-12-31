@@ -1250,9 +1250,8 @@ def cover_letter(R: Registry) -> str:
         'audit traces each one to those files. Code, raw results, guard logs and the scripts are available from '
         f"GitHub, with an archived Zenodo version (concept DOI {v('ZenodoConcept')}) to be updated on submission. "
         'AI coding and writing assistants were used; this is declared in the manuscript as Elsevier policy requires.',
-        'A shorter, serial-only precursor of this work was submitted to ACM Transactions on Algorithms and was '
-        'declined before review. The present manuscript is a new parallel-systems study, and it is not under '
-        'consideration elsewhere. There are no competing interests and no funding to declare.',
+        'The manuscript is not under consideration elsewhere. There are no competing interests and no funding to '
+        'declare.',
         'Sincerely,',
         'Naman Menasagi\nIndependent Researcher, Bengaluru, Karnataka, India\nnaman.menasagi@gmail.com\n'
         'ORCID: 0009-0003-6564-0033',

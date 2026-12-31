@@ -222,7 +222,7 @@ b = re.sub(r'(?<!\\)\$.*?(?<!\\)\$', take, b, flags=re.S)
 for cmd in ('cite', 'ref', 'eqref', 'label', 'includegraphics', 'input', 'bibliography', 'bibliographystyle', 'begin',
             'end', 'url', 'nolinkurl', 'fntext', 'cortext', 'corref', 'fnref', 'ead'):
     b = re.sub(r'\\' + cmd + r'(\[[^\]]*\])?\{[^{}]*\}', ' ', b)
-TEXT_OK = (r'AVX2', r'SHA-256', r'K2', r'RQ[1-5]', r'3SUM', r'IPS\\textsuperscript\{2\}Ra', r'SplitMix64', r'Opus~5\.5')
+TEXT_OK = (r'AVX2', r'SHA-256', r'K2', r'RQ[1-5]', r'3SUM', r'IPS\\textsuperscript\{2\}Ra', r'SplitMix64', r'Opus~5\.5', r'GPT~6\.3')
 t = b
 for p in TEXT_OK:
     t = re.sub(p, ' ', t)
