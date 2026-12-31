@@ -1,0 +1,17 @@
+{
+  "n": 108,
+  "seed": "0x8001",
+  "max_attempts": 32,
+  "threads": 24,
+  "serial_attempts": [
+    0,
+    31
+  ],
+  "reference": "results/arwlf/full-solve-n108-s0x8001",
+  "capture_sha256": "9d9e55f80773e593277d06844927ee7710ca36873313826b681c9776001dc61c",
+  "solve_sha256": "643c2f22bc8986452997b708b95be62c77fb2dc98f1e758eb4d58e5db86f5fab",
+  "git_commit": "d6696bdf70a666a73796ac92ea4f45c5b4697532",
+  "frozen_at": "2026-12-29T00:33:16.6617628+05:30",
+  "build_dir": "build-phase2b-msvc",
+  "cpu": "Intel(R) Core(TM) Ultra 9 275HX"
+}
